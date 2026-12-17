@@ -1,18 +1,14 @@
 # @noobdigital/react-native-smart-onboarding
 
-[![npm version](https://img.shields.io/npm/v/@noobdigital/react-native-smart-onboarding.svg)](https://www.npmjs.com/package/@noobdigital/react-native-smart-onboarding)
-[![npm downloads](https://img.shields.io/npm/dm/@noobdigital/react-native-smart-onboarding.svg)](https://www.npmjs.com/package/@noobdigital/react-native-smart-onboarding)
-[![license](https://img.shields.io/npm/l/@noobdigital/react-native-smart-onboarding.svg)](LICENSE)
-![platforms](https://img.shields.io/badge/platforms-iOS%20%7C%20Android-blue)
+**Native, configurable feature discovery and guided onboarding for React Native.** Configure tutorials centrally, map them to navigation screens, and highlight existing UI elements without wrapping every component in an onboarding-specific component.
 
-**Native, configurable feature discovery and guided onboarding for React Native.** Define tutorials centrally, map them to navigation screens, and highlight existing UI elements without adding onboarding wrappers to each screen.
+Built by Noob Digital for reusable onboarding, feature announcements, and guided product tours.
 
-Built by Noob Digital for reusable onboarding, feature announcements and guided product tours.
+> **Core principle: Configure once at the application root. Target existing UI. Reuse tutorials across screens.**
 
 ## Preview
 
 <h3 align="center">📱 iOS Preview</h3>
-
 <p align="center">
   <img src="docs/screenshots/ios-welcome-spotlight.png" width="260" alt="iOS Welcome Spotlight" />
   &nbsp;&nbsp;
@@ -20,13 +16,11 @@ Built by Noob Digital for reusable onboarding, feature announcements and guided 
 </p>
 
 <h3 align="center">🤖 Android Preview</h3>
-
 <p align="center">
   <img src="docs/screenshots/android-welcome-spotlight.png" width="260" alt="Android Welcome Spotlight" />
   &nbsp;&nbsp;
   <img src="docs/screenshots/android-profile-highlight.png" width="260" alt="Android Profile Spotlight" />
 </p>
-
 
 ## Contents
 
@@ -34,7 +28,7 @@ Built by Noob Digital for reusable onboarding, feature announcements and guided 
 - [Installation](#installation)
 - [Quick start](#quick-start)
 - [Screen integration](#screen-integration)
-- [Targeting](#targeting)
+- [Targeting: four ways to find an element](#targeting-four-ways-to-find-an-element)
 - [Visual customization](#visual-customization)
 - [CTA analytics](#cta-analytics)
 - [API reference](#api-reference)
@@ -45,14 +39,15 @@ Built by Noob Digital for reusable onboarding, feature announcements and guided 
 
 ## Why Smart Onboarding
 
-- **Configure at the root:** a single `SmartOnboardingProvider` can select tutorials by `screenName`.
-- **Native overlays:** spotlight cutouts and CTA controls render using UIKit on iOS and Android Views on Android.
-- **No mandatory component wrappers:** target existing text or native metadata; use geometry when necessary.
+- **Root-level configuration:** one `SmartOnboardingProvider` selects tutorials by `screenName`.
+- **Four targeting mechanisms:** locate existing elements by **`nativeID`**, **visible text**, **`accessibilityLabel`**, or **coordinates** (relative and anchored geometry).
+- **No mandatory onboarding wrappers:** existing views can be targeted without adding an `OnboardingTarget` component to every screen.
+- **Native overlays:** UIKit on iOS and Android Views on Android.
 - **Configurable presentation:** immersive/card layouts, shapes, colors, glow, typography, and CTA styles.
-- **Analytics-neutral:** your application receives CTA and completion callbacks; the package does not send events to an analytics vendor.
-- **Backend-ready configuration:** tutorial objects can be supplied by an application's configuration service after validation.
+- **Analytics-neutral:** CTA and completion callbacks belong to your app; no analytics vendor is built in.
+- **Backend-ready:** tutorial objects can come from your configuration service after validation.
 
-> **Scope:** This SDK discovers UI elements that are present in the native hierarchy. It cannot infer the meaning or position of an arbitrary unlabeled component. `nativeID` and `accessibilityLabel` selectors require those values to already exist on the target native view.
+**What “no wrappers” means:** You do not need to instrument every component with an onboarding wrapper. Text selectors can work with existing visible text; `nativeID` and `accessibilityLabel` selectors depend on those attributes already being present on a native view. For unlabeled elements, use coordinates or add stable metadata where appropriate. The SDK cannot automatically infer the meaning of arbitrary UI elements.
 
 ## Installation
 
@@ -62,19 +57,19 @@ npm install @noobdigital/react-native-smart-onboarding
 yarn add @noobdigital/react-native-smart-onboarding
 ```
 
-For iOS, install pods in the consuming application:
+For iOS, install pods in the consuming app:
 
 ```bash
 cd ios && pod install && cd ..
 ```
 
-Rebuild the app after adding or changing native SDK code. A JavaScript reload is not sufficient.
+Rebuild after adding or changing native SDK code; a JavaScript reload is not sufficient.
 
-**Compatibility:** The sample in development uses React Native 0.86.0 (Fabric). The SDK aims to support both Old and New Architecture; verify your specific React Native and platform versions before production rollout. No universal minimum-version matrix has been certified here.
+**Compatibility:** The development sample uses React Native 0.86.0 (Fabric). The SDK aims to support both Old and New Architecture; test your specific React Native and platform versions before production rollout. No universal minimum-version matrix is certified here.
 
 ## Quick start
 
-Configure a tutorial at the application root:
+Define tutorials once at the application root:
 
 ```tsx
 import React from 'react';
@@ -96,7 +91,10 @@ const tutorials: Tutorial[] = [
           mode: 'selector',
           selectors: [{ type: 'text', value: 'Welcome to Noob Digital' }],
           padding: 8,
-          fallback: { mode: 'relative', x: 0.05, y: 0.18, width: 0.9, height: 0.12 },
+          fallback: {
+            mode: 'relative',
+            x: 0.05, y: 0.18, width: 0.9, height: 0.12,
+          },
         },
         presentation: 'immersive',
         style: { shape: 'roundedRectangle', borderColor: '#67C9FF' },
@@ -131,9 +129,7 @@ export function OnboardingRoot({ screenName, children }: {
 
 ## Screen integration
 
-The provider receives the **current screen name**. It does not independently inspect React Navigation state.
-
-With React Navigation, keep route tracking at the root:
+The provider receives the **current screen name**; it does not independently inspect React Navigation state. Keep route tracking at the root:
 
 ```tsx
 import React, { useCallback, useState } from 'react';
@@ -142,7 +138,7 @@ import { SmartOnboardingProvider, type Tutorial } from '@noobdigital/react-nativ
 import RootNavigator, { type RootStackParamList } from './src/navigation/RootNavigator';
 
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
-const tutorials: Tutorial[] = []; // supply your central tutorial configuration
+const tutorials: Tutorial[] = []; // supply central tutorial configuration
 
 export default function App() {
   const [screenName, setScreenName] = useState('');
@@ -166,21 +162,105 @@ export default function App() {
 }
 ```
 
-Native-stack navigation can update JS state before the destination view is fully laid out. If a selector reports `TARGET_NOT_FOUND` during a transition, coordinate tutorial startup with screen readiness. Avoid assuming `onStateChange` means native layout is complete.
+Native-stack navigation can update JS state before the destination native view is laid out. If a selector reports `TARGET_NOT_FOUND` during a transition, coordinate tutorial startup with screen readiness. `onStateChange` alone does not guarantee layout completion.
 
-## Targeting
+## Targeting: four ways to find an element
 
-All target modes are configured on `TutorialStep.target`.
+**Smart Onboarding supports four targeting mechanisms on iOS and Android.** All are configured through `TutorialStep.target`; none requires an onboarding wrapper.
 
-| Mode | Example | Considerations |
-|---|---|---|
-| `selector` / `text` | `Smart Onboarding` | No identifier required; exact text may change with localization. |
-| `selector` / `accessibilityLabel` | `Account settings card` | Matches an existing accessibility label on a mounted view. |
-| `selector` / `nativeId` | `home-feature-icon` | Matches an existing React Native `nativeID`; native implementation differs by architecture. |
-| `relative` | Fractional `x`, `y`, `width`, `height` | Screen/layout-dependent fallback. |
-| `anchor` | Top-right, 48×48 | Useful for predictable screen-edge controls. |
+| Mechanism | Target configuration | Best use | Important consideration |
+|---|---|---|---|
+| **1. `nativeID`** | `mode: 'selector'`, `type: 'nativeId'` | Stable identifiers already present on views | Must exist on the mounted native view; Paper/Fabric resolution differs. |
+| **2. Visible text** | `mode: 'selector'`, `type: 'text'` | Existing labels without additional instrumentation | Text changes with localization or content updates. |
+| **3. `accessibilityLabel`** | `mode: 'selector'`, `type: 'accessibilityLabel'` | Accessible controls and labeled elements | Requires a matching label exposed on a native view. |
+| **4. Coordinates** | `mode: 'relative'` or `mode: 'anchor'` | Predictable regions or fallback targets | Geometry varies with device, safe area, and layout. |
 
-Ordered selector example:
+### 1. Target by `nativeID`
+
+```tsx
+// Existing application UI; no onboarding wrapper required.
+<TouchableOpacity nativeID="account-settings" onPress={openSettings}>
+  <Text>Settings</Text>
+</TouchableOpacity>
+```
+
+```ts
+const target = {
+  mode: 'selector' as const,
+  selectors: [{ type: 'nativeId' as const, value: 'account-settings' }],
+  padding: 8,
+};
+```
+
+Prefer stable, unique identifiers where they already exist. `nativeID` is not interchangeable with `testID` on iOS.
+
+### 2. Target by visible text
+
+```tsx
+<Text>Welcome to Noob Digital</Text>
+```
+
+```ts
+const target = {
+  mode: 'selector' as const,
+  selectors: [{ type: 'text' as const, value: 'Welcome to Noob Digital' }],
+  padding: 8,
+};
+```
+
+This can target existing text without adding identifiers. Ensure the configured text matches the rendered language and content; test duplicate labels.
+
+### 3. Target by `accessibilityLabel`
+
+```tsx
+<TouchableOpacity
+  accessible
+  accessibilityLabel="Account Settings"
+  onPress={openSettings}
+>
+  <SettingsIcon />
+</TouchableOpacity>
+```
+
+```ts
+const target = {
+  mode: 'selector' as const,
+  selectors: [{ type: 'accessibilityLabel' as const, value: 'Account Settings' }],
+  padding: 8,
+};
+```
+
+Use existing accessibility metadata when available. Accessibility properties should primarily serve assistive technologies, not be changed solely to satisfy onboarding.
+
+### 4. Target by coordinates
+
+**Relative coordinates:** fractions of the selected coordinate space, not fixed pixels.
+
+```ts
+const relativeTarget = {
+  mode: 'relative' as const,
+  x: 0.05, y: 0.2, width: 0.9, height: 0.1,
+  coordinateSpace: 'safeArea' as const,
+};
+```
+
+**Anchored coordinates:** position a fixed-size region relative to a screen edge.
+
+```ts
+const anchorTarget = {
+  mode: 'anchor' as const,
+  horizontal: 'right' as const,
+  vertical: 'top' as const,
+  width: 48, height: 48,
+  offsetX: -12, offsetY: 12,
+};
+```
+
+Coordinates are useful when a stable selector is unavailable, but **are not guaranteed to identify the same element on every device**. Validate safe-area insets, orientation, font scaling, responsive layouts, and different screen sizes.
+
+### Ordered selectors with coordinate fallback
+
+Prefer stable metadata, then accessible labels or visible text. Provide a geometry fallback only when appropriate:
 
 ```ts
 const target = {
@@ -191,37 +271,29 @@ const target = {
     { type: 'text' as const, value: 'Account Settings' },
   ],
   padding: 10,
-  fallback: { mode: 'relative' as const, x: 0.05, y: 0.4, width: 0.9, height: 0.1 },
+  fallback: {
+    mode: 'relative' as const,
+    x: 0.05, y: 0.4, width: 0.9, height: 0.1,
+  },
 };
 ```
 
-Relative and anchor examples:
-
-```ts
-const relativeTarget = {
-  mode: 'relative' as const,
-  x: 0.05, y: 0.2, width: 0.9, height: 0.1,
-  coordinateSpace: 'safeArea' as const,
-};
-const anchorTarget = {
-  mode: 'anchor' as const,
-  horizontal: 'right' as const,
-  vertical: 'top' as const,
-  width: 48, height: 48, offsetX: -12, offsetY: 12,
-};
-```
-
-**Selector verification:** Temporarily omit `fallback` when diagnosing an identifier. Otherwise a successful coordinate fallback can hide a failed selector.
+**Selector verification:** Temporarily remove `fallback` when debugging. Otherwise a successful coordinate fallback can conceal a failed selector. A target must be mounted, visible in the native hierarchy, and have measurable bounds when resolution occurs.
 
 ## Visual customization
 
-Supported shapes: `rectangle`, `roundedRectangle`, `circle`. Presentation: `card` or `immersive`.
+Supported spotlight shapes: `rectangle`, `roundedRectangle`, `circle`. Presentation: `card` or `immersive`.
 
 ```ts
 const step = {
   title: 'Feature spotlight',
   description: 'See what is new.',
-  target: { mode: 'anchor' as const, horizontal: 'right' as const, vertical: 'top' as const, width: 52, height: 52 },
+  target: {
+    mode: 'anchor' as const,
+    horizontal: 'right' as const,
+    vertical: 'top' as const,
+    width: 52, height: 52,
+  },
   presentation: 'immersive' as const,
   style: {
     shape: 'circle' as const,
@@ -239,7 +311,7 @@ const step = {
 };
 ```
 
-CTA themes can be specified globally (`defaultCTAStyles`), per tutorial (`ctaStyles`), or per step (`ctaStyles`). Specific button keys (`skip`, `back`, `next`, `finish`) override shared `default` fields. Some styling fields are declared in TypeScript but may not yet be implemented identically by both native renderers; verify on both platforms.
+CTA themes can be configured globally (`defaultCTAStyles`), per tutorial (`ctaStyles`), or per step (`ctaStyles`). Specific button keys (`skip`, `back`, `next`, `finish`) override shared `default` fields. Some styling fields may not yet be implemented identically by both native renderers; verify on both platforms.
 
 ## CTA analytics
 
@@ -248,7 +320,7 @@ CTA themes can be specified globally (`defaultCTAStyles`), per tutorial (`ctaSty
   screenName={screenName}
   tutorials={tutorials}
   onCTAPress={(event) => {
-    // Integrate with your app's analytics adapter.
+    // Integrate with your application's analytics adapter.
     analytics.track('onboarding_cta_tap', {
       tutorial_id: event.tutorialId,
       screen_name: event.screenName,
@@ -265,7 +337,7 @@ CTA themes can be specified globally (`defaultCTAStyles`), per tutorial (`ctaSty
 </SmartOnboardingProvider>
 ```
 
-`analytics.track` is an **application-provided example**, not an SDK dependency. `onCTAPress` reports `skip`, `back`, `next`, or `finish`, with the configured label, tutorial ID, screen, and step. `onComplete` reports tutorial completion or skipping. Keep analytics non-blocking and handle failures in the host app.
+`analytics.track` is an **application-provided example**, not an SDK dependency. `onCTAPress` reports `skip`, `back`, `next`, or `finish`, along with the configured label, tutorial ID, screen, and step. `onComplete` reports completion or skipping. Keep analytics non-blocking and handle failures in the host app.
 
 ## API reference
 
@@ -292,30 +364,36 @@ CTA themes can be specified globally (`defaultCTAStyles`), per tutorial (`ctaSty
 | `onComplete` | `(id: string, skipped: boolean) => void` | Called after completion/skip |
 | `onError` | `(error: unknown) => void` | Handle native errors |
 
-Tutorials are tracked as completed by ID in the provider's in-memory lifetime. Restart behavior in the demo uses a new tutorial ID; this is not durable cross-launch persistence. Implement your own versioned completion policy if persistence is required.
+Tutorials are tracked as completed by ID during the provider's in-memory lifetime. Restart behavior in the demo uses a new tutorial ID; this is not durable cross-launch persistence. Implement a versioned completion policy if persistence is required.
 
 ## Platform notes
 
 - iOS uses a Swift native module and UIKit overlays; Android uses a Kotlin native module and Android Views.
-- The sample has been exercised with React Native 0.86.0 Fabric; compatibility with older React Native versions and Paper should be tested explicitly before claiming a supported range.
+- The sample has been exercised with React Native 0.86.0 Fabric; test older versions and Paper explicitly before claiming a supported range.
 - No mandatory screen-level onboarding wrappers or refs. Existing identifiers are optional, not generated by the SDK.
-- For native selector matching, the target must exist and have measurable bounds when the overlay is presented.
+- `nativeID`, visible text, and `accessibilityLabel` resolve against the native view hierarchy; matching behavior and accessibility exposure can differ between platforms.
+- Coordinate targeting depends on geometry. Relative and anchored targets should be tested across device sizes and safe areas.
+- Native selector matching requires the target to exist and have measurable bounds when the overlay is presented.
 
 ## Troubleshooting
 
-**`TARGET_NOT_FOUND`**: Check the current route, selector value/case, mounted view, and layout readiness. Temporarily remove coordinate fallback to isolate selector behavior. On iOS, `nativeID` and `testID` are not interchangeable.
+**`TARGET_NOT_FOUND`:** Check the current route, selector value/case, mounted view, accessibility exposure, and layout readiness. Temporarily remove coordinate fallback to isolate selector behavior. On iOS, `nativeID` and `testID` are not interchangeable.
 
-**Tour appears only after Restart**: The destination native-stack screen may not be laid out when `screenName` changes. Confirm transition/readiness behavior before adding arbitrary timeouts.
+**Text selector fails:** Confirm the exact rendered text and locale; check whether multiple views display the same text.
 
-**TypeScript says `mode` does not exist on `TargetRect`**: The consuming app may be reading stale `.d.ts` output. Rebuild, repack, reinstall and verify `TutorialStep.target: TutorialTarget` in installed declarations.
+**Coordinates highlight the wrong region:** Verify coordinate space, device dimensions, safe-area insets, orientation, and responsive layout. Prefer a stable selector when available.
 
-**Native module missing**: Confirm autolinking, pods/Gradle setup, and rebuild the app.
+**Tour appears only after Restart:** The destination native-stack screen may not be laid out when `screenName` changes. Confirm transition/readiness behavior before adding arbitrary timeouts.
 
-**Repeated analytics**: Ensure the host app does not attach duplicate listeners and review CTA handling across remounts.
+**TypeScript says `mode` does not exist on `TargetRect`:** The consuming app may be reading stale `.d.ts` output. Rebuild, repack, reinstall, and verify `TutorialStep.target: TutorialTarget` in installed declarations.
+
+**Native module missing:** Confirm autolinking, pods/Gradle setup, and rebuild the app.
+
+**Repeated analytics:** Ensure the host app does not attach duplicate listeners and review CTA handling across remounts.
 
 ## Example application
 
-See `example/SampleApp` for Home/Profile navigation, text/nativeID/accessibility-label targets, circular spotlight, CTA callbacks and restart demonstration. Use the scripts provided by its own `package.json`:
+See `example/SampleApp` for Home/Profile navigation, text/`nativeID`/accessibility-label targets, circular spotlight, CTA callbacks, and restart demonstration. Use scripts provided by its own `package.json`:
 
 ```bash
 cd example/SampleApp
@@ -328,10 +406,10 @@ yarn android
 
 ## Contributing and support
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md). For bug reports, include React Native version, architecture, OS/device, selector configuration and sanitized logs.
+See CONTRIBUTING.md and CHANGELOG.md. For bug reports, include React Native version, architecture, OS/device, selector configuration, and sanitized logs.
 
-If the project helps you, [support Noob Digital's open-source work](https://buymeacoffee.com/maheshvirus).
+If the project helps you, consider supporting Noob Digital's open-source work.
 
 ## License
 
-See [LICENSE](LICENSE) for the repository's license terms. Do not assume a license solely from npm badges if the repository has not yet added the license file.
+See LICENSE for the repository's license terms. Do not assume a license solely from npm badges if the repository has not yet added the license file.
