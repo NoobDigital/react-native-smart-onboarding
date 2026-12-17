@@ -406,10 +406,10 @@ yarn android
 
 ## Contributing and support
 
-See CONTRIBUTING.md and CHANGELOG.md. For bug reports, include React Native version, architecture, OS/device, selector configuration, and sanitized logs.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md). For bug reports, include React Native version, architecture, OS/device, selector configuration and sanitized logs.
 
-If the project helps you, consider supporting Noob Digital's open-source work.
+If the project helps you, [support Noob Digital's open-source work](https://buymeacoffee.com/maheshvirus).
 
 ## License
 
-See LICENSE for the repository's license terms. Do not assume a license solely from npm badges if the repository has not yet added the license file.
+See [LICENSE](LICENSE) for the repository's license terms. Do not assume a license solely from npm badges if the repository has not yet added the license file.
