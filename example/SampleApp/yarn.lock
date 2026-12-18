@@ -1375,9 +1375,10 @@
     "@nodelib/fs.scandir" "2.1.5"
     fastq "^1.6.0"
 
-"@noobdigital/react-native-smart-onboarding@../../noobdigital-react-native-smart-onboarding-v0.1.0.tgz":
-  version "0.1.0"
-  resolved "../../noobdigital-react-native-smart-onboarding-v0.1.0.tgz#e551b620eb041054190092829ee65b738363c5e8"
+"@noobdigital/react-native-smart-onboarding@^0.2.0":
+  version "0.2.0"
+  resolved "https://registry.yarnpkg.com/@noobdigital/react-native-smart-onboarding/-/react-native-smart-onboarding-0.2.0.tgz#8d9489d9b03313d6b519d5c9551359e2e5635382"
+  integrity sha512-mouiW9FwPXWE7z+A1KtFCB5aT9EEctEf7mHoN8poa4rER34U/ReLDM50eY7rEuxV43wNwEddFrUPIDKZdfJx0g==
 
 "@react-native-async-storage/async-storage@2.2.0":
   version "2.2.0"
