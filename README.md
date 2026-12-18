@@ -1,6 +1,7 @@
 # @noobdigital/react-native-smart-onboarding
 
-**Native, configurable feature discovery and guided onboarding for React Native.** Configure tutorials centrally, map them to navigation screens, and highlight existing UI elements without wrapping every component in an onboarding-specific component.
+**Native Spotlight, Guided Onboarding & Feature Discovery for React Native.**
+ Create interactive spotlights, guided product tours, and feature walkthroughs to help users discover and understand your app. Configure tutorials centrally, highlight existing UI elements without additional wrappers, and control tutorial visibility with built-in persistence and display limits.
 
 Built by Noob Digital for reusable onboarding, feature announcements, and guided product tours.
 
