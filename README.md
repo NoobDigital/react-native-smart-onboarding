@@ -24,18 +24,19 @@ Built by Noob Digital for reusable onboarding, feature announcements, and guided
 
 ## Contents
 
-- [Why Smart Onboarding](#why-smart-onboarding)
-- [Installation](#installation)
-- [Quick start](#quick-start)
-- [Screen integration](#screen-integration)
-- [Targeting: four ways to find an element](#targeting-four-ways-to-find-an-element)
-- [Visual customization](#visual-customization)
-- [CTA analytics](#cta-analytics)
-- [API reference](#api-reference)
-- [Platform notes](#platform-notes)
-- [Troubleshooting](#troubleshooting)
-- [Example application](#example-application)
-- [Contributing and support](#contributing-and-support)
+- Why Smart Onboarding
+- Installation
+- Quick start
+- Screen integration
+- Targeting: four ways to find an element
+- Visual customization
+- Tutorial persistence and reset
+- CTA analytics
+- API reference
+- Platform notes
+- Troubleshooting
+- Example application
+- Contributing and support
 
 ## Why Smart Onboarding
 
@@ -44,6 +45,8 @@ Built by Noob Digital for reusable onboarding, feature announcements, and guided
 - **No mandatory onboarding wrappers:** existing views can be targeted without adding an `OnboardingTarget` component to every screen.
 - **Native overlays:** UIKit on iOS and Android Views on Android.
 - **Configurable presentation:** immersive/card layouts, shapes, colors, glow, typography, and CTA styles.
+- **Persistent completion :** SDK-managed AsyncStorage tracking helps avoid replaying completed tutorials after app relaunch.
+- **Display frequency control :** `maxDisplayCount` limits how many times a tutorial can be displayed.
 - **Analytics-neutral:** CTA and completion callbacks belong to your app; no analytics vendor is built in.
 - **Backend-ready:** tutorial objects can come from your configuration service after validation.
 
@@ -66,6 +69,8 @@ cd ios && pod install && cd ..
 Rebuild after adding or changing native SDK code; a JavaScript reload is not sufficient.
 
 **Compatibility:** The development sample uses React Native 0.86.0 (Fabric). The SDK aims to support both Old and New Architecture; test your specific React Native and platform versions before production rollout. No universal minimum-version matrix is certified here.
+
+**Persistence dependency :** AsyncStorage is used internally by the SDK. Check the published package's dependency declarations and your consuming application's native installation before upgrading.
 
 ## Quick start
 
@@ -313,6 +318,58 @@ const step = {
 
 CTA themes can be configured globally (`defaultCTAStyles`), per tutorial (`ctaStyles`), or per step (`ctaStyles`). Specific button keys (`skip`, `back`, `next`, `finish`) override shared `default` fields. Some styling fields may not yet be implemented identically by both native renderers; verify on both platforms.
 
+## Tutorial persistence and reset 
+
+The SDK uses **AsyncStorage** to persist tutorial completion records. Completed tutorials can therefore remain completed across app relaunches. The consuming app does not need to build its own persistence adapter.
+
+### Clear persisted tutorial data
+
+Import the storage utility and call it when the user explicitly requests a reset, such as from a settings or development screen:
+
+```tsx
+import { Pressable, Text } from 'react-native';
+import { clearTutorialStorage } from '@noobdigital/react-native-smart-onboarding';
+
+<Pressable onPress={clearTutorialStorage} accessibilityRole="button">
+  <Text>Clear Tutorial Storage</Text>
+</Pressable>
+```
+
+`clearTutorialStorage()` is asynchronous. If your app needs to report success or handle storage errors, use an async handler with `try/catch`:
+
+```tsx
+const handleClearStorage = async () => {
+  try {
+    await clearTutorialStorage();
+    console.log('Tutorial storage cleared');
+  } catch (error) {
+    console.warn('Unable to clear tutorial storage', error);
+  }
+};
+```
+
+**Important:** Clearing persisted data does not by itself guarantee that an already-mounted provider will immediately replay a tutorial. In-memory completion state and currently displayed overlays are separate concerns. Use the appropriate tutorial restart flow when an immediate replay is required.
+
+### Reset a specific tutorial
+
+ `resetTutorial()` for resetting one tutorial rather than clearing all persisted completion records. Consult the installed TypeScript declaration for its exact argument signature before integrating it; this README does not assume an unverified parameter shape.
+
+### Limit tutorial display frequency with `maxDisplayCount`
+
+`maxDisplayCount` controls the maximum number of times a tutorial may be displayed. This is useful for announcements that should appear a limited number of times rather than on every eligible visit.
+
+For example, a limit of `3` means the tutorial should stop being eligible once its display count reaches three. Set the limit according to your onboarding or feature-announcement policy.
+
+
+
+### Persistence behavior
+
+- Completion records are managed by the SDK through AsyncStorage.
+- `clearTutorialStorage()` is intended for clearing the SDK's persisted tutorial completion data, not unrelated application storage.
+- Replaying a tutorial in the current session may also require refreshing the provider's in-memory state or using the application's existing restart mechanism.
+- Use stable tutorial IDs. When changing onboarding content significantly, plan how existing completion records should be treated.
+- When using `maxDisplayCount`, verify whether resetting a tutorial also resets its display counter in your installed SDK version.
+
 ## CTA analytics
 
 ```tsx
@@ -346,6 +403,8 @@ CTA themes can be configured globally (`defaultCTAStyles`), per tutorial (`ctaSt
 | `SmartOnboardingProvider` | Root-level tutorial orchestration based on `screenName` |
 | `showStep(step)` | Imperatively display a tutorial step; resolves `Promise<boolean>` |
 | `hideTutorial()` | Hide the current native overlay; resolves `Promise<boolean>` |
+| `clearTutorialStorage()`  Clear persisted tutorial completion records |
+| `resetTutorial()`  Reset a specific tutorial; verify the installed declaration for its arguments |
 | `Tutorial` / `TutorialStep` | Typed tutorial and step configuration |
 | `TutorialTarget` / `TargetRect` | Selector and geometry target definitions |
 | `SpotlightStyle` | Spotlight visual properties |
@@ -364,7 +423,7 @@ CTA themes can be configured globally (`defaultCTAStyles`), per tutorial (`ctaSt
 | `onComplete` | `(id: string, skipped: boolean) => void` | Called after completion/skip |
 | `onError` | `(error: unknown) => void` | Handle native errors |
 
-Tutorials are tracked as completed by ID during the provider's in-memory lifetime. Restart behavior in the demo uses a new tutorial ID; this is not durable cross-launch persistence. Implement a versioned completion policy if persistence is required.
+Tutorial completion is persisted and  Clearing persistent storage is not necessarily equivalent to resetting the currently mounted provider's in-memory state.
 
 ## Platform notes
 
@@ -374,6 +433,7 @@ Tutorials are tracked as completed by ID during the provider's in-memory lifetim
 - `nativeID`, visible text, and `accessibilityLabel` resolve against the native view hierarchy; matching behavior and accessibility exposure can differ between platforms.
 - Coordinate targeting depends on geometry. Relative and anchored targets should be tested across device sizes and safe areas.
 - Native selector matching requires the target to exist and have measurable bounds when the overlay is presented.
+- AsyncStorage-backed completion tracking is managed in JavaScript and should be tested across app relaunches and app upgrades.
 
 ## Troubleshooting
 
@@ -385,6 +445,10 @@ Tutorials are tracked as completed by ID during the provider's in-memory lifetim
 
 **Tour appears only after Restart:** The destination native-stack screen may not be laid out when `screenName` changes. Confirm transition/readiness behavior before adding arbitrary timeouts.
 
+**Tutorial does not replay after app relaunch :** This may be expected when its completion record is persisted or its `maxDisplayCount` limit has been reached. Check both before attempting a reset.
+
+**Cleared storage but tutorial does not immediately restart :** Persistent storage and the mounted provider's current state may differ. Use the explicit restart flow for an immediate replay.
+
 **TypeScript says `mode` does not exist on `TargetRect`:** The consuming app may be reading stale `.d.ts` output. Rebuild, repack, reinstall, and verify `TutorialStep.target: TutorialTarget` in installed declarations.
 
 **Native module missing:** Confirm autolinking, pods/Gradle setup, and rebuild the app.
@@ -393,7 +457,7 @@ Tutorials are tracked as completed by ID during the provider's in-memory lifetim
 
 ## Example application
 
-See `example/SampleApp` for Home/Profile navigation, text/`nativeID`/accessibility-label targets, circular spotlight, CTA callbacks, and restart demonstration. Use scripts provided by its own `package.json`:
+See `example/SampleApp` for Home/Profile navigation, text/`nativeID`/accessibility-label targets, circular spotlight, CTA callbacks, tutorial restart, and **Clear Tutorial Storage** control. Use scripts provided by its own `package.json`:
 
 ```bash
 cd example/SampleApp
@@ -408,7 +472,7 @@ yarn android
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md). For bug reports, include React Native version, architecture, OS/device, selector configuration and sanitized logs.
 
-If the project helps you, [support Noob Digital's open-source work](https://buymeacoffee.com/maheshvirus).
+If the project helps you, support Noob Digital's open-source work.
 
 ## License
 

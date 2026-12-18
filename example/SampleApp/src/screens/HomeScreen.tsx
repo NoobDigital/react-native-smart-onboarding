@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import { clearTutorialStorage } from '@noobdigital/react-native-smart-onboarding';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'HomeScreen'> & {
   restartTutorial: () => void;
@@ -24,6 +25,9 @@ export default function HomeScreen({ navigation, restartTutorial }: Props) {
       </Pressable>
       <Pressable style={styles.resetButton} onPress={restartTutorial} accessibilityRole="button">
         <Text style={styles.resetText}>Restart Home Tutorial</Text>
+      </Pressable>
+         <Pressable style={styles.resetButton} onPress={clearTutorialStorage} accessibilityRole="button">
+        <Text style={styles.resetText}>Clear Tutorial Storage</Text>
       </Pressable>
     </View>
   );

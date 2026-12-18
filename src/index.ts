@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { NativeEventEmitter, NativeModules } from "react-native";
 const native = NativeModules.SmartOnboarding;
+
 export type TargetRect = {
   x: number;
   y: number;
@@ -115,6 +116,8 @@ export interface Tutorial {
   id: string;
   screen: string;
   enabled?: boolean;
+  /** Maximum presentations; 0 means unlimited. Omit to preserve existing behaviour. */
+  maxDisplayCount?: number;
   steps: TutorialStep[];
   ctaStyles?: CTATheme;
 }
@@ -122,42 +125,71 @@ export type TutorialCTAAction = "skip" | "back" | "next" | "finish";
 export interface TutorialCTAEvent {
   tutorialId: string;
   screenName: string;
-  stepIndex: number; // zero-based index of the step that was tapped
-  stepNumber: number; // one-based step number
+  stepIndex: number;
+  stepNumber: number;
   totalSteps: number;
   stepTitle: string;
   action: TutorialCTAAction;
-  label: string; // exact configured CTA label
+  label: string;
+}
+export interface OnboardingStorage {
+  getItem(key: string): Promise<string | null | undefined>;
+  setItem(key: string, value: string): Promise<void>;
+  removeItem(key: string): Promise<void>;
 }
 export interface ProviderProps {
   screenName: string;
   tutorials: Tutorial[];
   children: React.ReactNode;
   defaultCTAStyles?: CTATheme;
+  storage?: OnboardingStorage;
   onComplete?: (id: string, skipped: boolean) => void;
   onCTAPress?: (event: TutorialCTAEvent) => void;
   onError?: (error: unknown) => void;
 }
 const mergeCTA = (...layers: (CTATheme | undefined)[]): CTATheme => {
   const result: CTATheme = {};
-
   for (const key of ["skip", "back", "next", "finish"] as const) {
     const merged: CTAStyle = {};
-
     for (const layer of layers) {
       if (!layer) continue;
-
       Object.assign(merged, layer.default ?? {}, layer[key] ?? {});
     }
-
     result[key] = merged;
   }
-
   return result;
 };
 export const showStep = (step: TutorialStep) =>
   native.show(step) as Promise<boolean>;
 export const hideTutorial = () => native.hide() as Promise<boolean>;
+
+const prefix = "@noobdigital/smart-onboarding/display-count/";
+const indexKey = "@noobdigital/smart-onboarding/tutorial-ids";
+const countKey = (id: string) => `${prefix}${id}`;
+const validLimit = (value: number | undefined): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+
+// These helpers act on the mounted provider, which owns the in-memory state.
+let activeProvider: {
+  reset: (id?: string) => Promise<void>;
+  clear: () => Promise<void>;
+} | null = null;
+
+/** Clear one tutorial's count and completion state, then reevaluate the active screen. */
+export async function resetTutorial(tutorialId: string): Promise<void> {
+  if (!tutorialId) throw new Error("tutorialId is required");
+  if (!activeProvider)
+    throw new Error("SmartOnboardingProvider is not mounted");
+  await activeProvider.reset(tutorialId);
+}
+
+/** Remove only onboarding-owned persisted counts and reset in-memory state. */
+export async function clearTutorialStorage(): Promise<void> {
+  if (!activeProvider)
+    throw new Error("SmartOnboardingProvider is not mounted");
+  await activeProvider.clear();
+}
+
 export function SmartOnboardingProvider({
   screenName,
   tutorials,
@@ -166,14 +198,95 @@ export function SmartOnboardingProvider({
   onCTAPress,
   onError,
   defaultCTAStyles,
+  storage,
 }: ProviderProps) {
   const done = useRef(new Set<string>());
+  const counts = useRef(new Map<string, number>());
+  const [revision, setRevision] = useState(0);
   const callback = useRef(onComplete);
   callback.current = onComplete;
   const ctaCallback = useRef(onCTAPress);
   ctaCallback.current = onCTAPress;
   const errorCallback = useRef(onError);
   errorCallback.current = onError;
+  const report = (error: unknown) => {
+    try {
+      errorCallback.current?.(error);
+    } catch (_) {
+      /* host callback */
+    }
+    console.warn("[SmartOnboarding]", error);
+  };
+
+  // Serialize storage updates so reset/clear cannot race an in-flight count write.
+  const pending = useRef<Promise<void>>(Promise.resolve());
+  const enqueue = (operation: () => Promise<void>): Promise<void> => {
+    const result = pending.current.then(operation);
+    pending.current = result.catch(() => {});
+    return result;
+  };
+  const readIds = async (): Promise<string[]> => {
+    if (!storage) return [];
+    const raw = await storage.getItem(indexKey);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === "string")
+      : [];
+  };
+  const saveCount = (id: string, value: number): Promise<void> =>
+    enqueue(async () => {
+      if (!storage) return;
+      const ids = await readIds();
+      if (!ids.includes(id))
+        await storage.setItem(indexKey, JSON.stringify([...ids, id]));
+      await storage.setItem(countKey(id), String(value));
+    });
+
+  const controls = useRef({
+    reset: async (_id?: string) => {},
+    clear: async () => {},
+  });
+  controls.current = {
+    reset: async (id?: string) => {
+      if (!id) return;
+      await enqueue(async () => {
+        if (storage) {
+          await storage.removeItem(countKey(id));
+          const ids = await readIds();
+          await storage.setItem(
+            indexKey,
+            JSON.stringify(ids.filter((item) => item !== id)),
+          );
+        }
+      });
+      counts.current.delete(id);
+      done.current.delete(id);
+      setRevision((n) => n + 1);
+    },
+    clear: async () => {
+      await enqueue(async () => {
+        if (!storage) return;
+        const ids = await readIds();
+        for (const id of ids) await storage.removeItem(countKey(id));
+        await storage.removeItem(indexKey);
+      });
+      counts.current.clear();
+      done.current.clear();
+      setRevision((n) => n + 1);
+    },
+  };
+  useEffect(() => {
+    const controller = {
+      reset: (id?: string) => controls.current.reset(id),
+      clear: () => controls.current.clear(),
+    };
+    activeProvider = controller;
+    return () => {
+      if (activeProvider === controller) activeProvider = null;
+    };
+  }, []);
+
   useEffect(() => {
     let mounted = true;
     let busy = false;
@@ -186,11 +299,12 @@ export function SmartOnboardingProvider({
     );
     let index = 0;
     let finished = false;
+    let shown = false;
     const render = async () => {
       if (!tutorial || !mounted || finished) return;
       const step = tutorial.steps[index];
       if (!step) return;
-      await native.show({
+      const success = await native.show({
         ...step,
         ctaStyles: mergeCTA(
           defaultCTAStyles,
@@ -200,12 +314,24 @@ export function SmartOnboardingProvider({
         stepIndex: index,
         stepCount: tutorial.steps.length,
       });
+      if (success && !shown && mounted && !finished) {
+        shown = true;
+        if (validLimit(tutorial.maxDisplayCount)) {
+          const next = (counts.current.get(tutorial.id) ?? 0) + 1;
+          counts.current.set(tutorial.id, next);
+          try {
+            await saveCount(tutorial.id, next);
+          } catch (error) {
+            report(error);
+          }
+        }
+      }
     };
     const emitter = new NativeEventEmitter(native);
     const subscription = emitter.addListener(
       "SmartOnboardingAction",
       async ({ action }: { action: string }) => {
-        if (!mounted || busy || !tutorial || finished) return;
+        if (!mounted || busy || !tutorial || finished || !shown) return;
         if (action !== "skip" && action !== "back" && action !== "next") return;
         busy = true;
         try {
@@ -252,8 +378,7 @@ export function SmartOnboardingProvider({
             action: ctaAction,
             label: label.slice(0, 60),
           };
-          // Analytics is owned by the host application. Never block navigation
-          // if its callback throws or the analytics SDK is unavailable.
+          // Analytics is owned by the host application. Never block navigation.
           try {
             ctaCallback.current?.(event);
           } catch (error) {
@@ -265,9 +390,10 @@ export function SmartOnboardingProvider({
           ) {
             finished = true;
             await native.hide();
-            done.current.add(tutorial.id);
+            if (!validLimit(tutorial.maxDisplayCount))
+              done.current.add(tutorial.id);
             callback.current?.(tutorial.id, action === "skip");
-          } else if (action === "next" || action === "back") {
+          } else {
             index = Math.max(
               0,
               Math.min(
@@ -278,26 +404,58 @@ export function SmartOnboardingProvider({
             await render();
           }
         } catch (error) {
-          errorCallback.current?.(error);
-          console.warn("[SmartOnboarding]", error);
+          report(error);
         } finally {
           busy = false;
         }
       },
     );
-    void native
-      .hide()
-      .then(() => render())
-      .catch((error: unknown) => {
-        errorCallback.current?.(error);
-        console.warn("[SmartOnboarding]", error);
-      });
+    const start = async () => {
+      try {
+        if (
+          tutorial &&
+          validLimit(tutorial.maxDisplayCount) &&
+          storage &&
+          !counts.current.has(tutorial.id)
+        ) {
+          // Wait for pending writes/resets before reading persisted state.
+          await pending.current;
+          if (!mounted) return;
+          const raw = await storage.getItem(countKey(tutorial.id));
+          if (!mounted) return;
+          const parsed = raw == null ? 0 : Number(raw);
+          counts.current.set(
+            tutorial.id,
+            Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0,
+          );
+        }
+        if (!mounted) return;
+        await native.hide();
+        if (!mounted) return;
+        if (
+          tutorial &&
+          validLimit(tutorial.maxDisplayCount) &&
+          (counts.current.get(tutorial.id) ?? 0) >= tutorial.maxDisplayCount
+        )
+          return;
+        await render();
+      } catch (error) {
+        if (mounted) report(error);
+      }
+    };
+    void start();
     return () => {
       mounted = false;
       subscription.remove();
       void native.hide();
     };
-  }, [screenName, tutorials, defaultCTAStyles]);
+  }, [screenName, tutorials, defaultCTAStyles, storage, revision]);
   return React.createElement(React.Fragment, null, children);
 }
-export default { showStep, hideTutorial, SmartOnboardingProvider };
+export default {
+  showStep,
+  hideTutorial,
+  resetTutorial,
+  clearTutorialStorage,
+  SmartOnboardingProvider,
+};

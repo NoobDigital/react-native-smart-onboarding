@@ -1,6 +1,6 @@
 {
   "name": "@noobdigital/react-native-smart-onboarding",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Native-powered onboarding and feature discovery for React Native. Build configurable spotlight tutorials with text, accessibility label, native ID, and coordinate-based targeting. Supports iOS, Android, and CTA analytics callbacks.",
   "main": "lib/commonjs/index",
   "module": "lib/module/index",

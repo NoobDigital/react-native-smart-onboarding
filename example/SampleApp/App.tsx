@@ -1,13 +1,14 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import {
+  resetTutorial,
   SmartOnboardingProvider,
   type CTATheme,
   type Tutorial,
   type TutorialCTAEvent,
 } from '@noobdigital/react-native-smart-onboarding';
 import RootNavigator, { type RootStackParamList } from './src/navigation/RootNavigator';
-
+import AsyncStorage from '@react-native-async-storage/async-storage';
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 const CTA_DEFAULTS: CTATheme = {
@@ -23,6 +24,7 @@ const TUTORIALS: Tutorial[] = [
   {
     id: 'home-premium-tour',
     screen: 'HomeScreen',
+    maxDisplayCount: 3,
     enabled: true,
     steps: [
       {
@@ -81,6 +83,7 @@ const TUTORIALS: Tutorial[] = [
   {
     id: 'profile-premium-tour',
     screen: 'ProfileScreen',
+    maxDisplayCount: 2,
     enabled: true,
     steps: [
       {
@@ -110,35 +113,47 @@ const TUTORIALS: Tutorial[] = [
 
 export default function App() {
   const [screenName, setScreenName] = useState<string>('');
-  const [tourRun, setTourRun] = useState(0);
-  const activeTutorials = useMemo<Tutorial[]>(
-    () => TUTORIALS.map(tutorial => ({ ...tutorial, id: `${tutorial.id}-run-${tourRun}` })),
-    [tourRun],
-  );
+  const activeTutorials = TUTORIALS;
 
   const syncRoute = useCallback(() => {
     if (navigationRef.isReady()) {
-      setTimeout(() => { 
+      setTimeout(() => {
 
-      setScreenName(navigationRef.getCurrentRoute()?.name ?? '');
+        setScreenName(navigationRef.getCurrentRoute()?.name ?? '');
 
-       }, 100); // Delay to ensure the route is fully updated before reading it.
+      }, 100); // Delay to ensure the route is fully updated before reading it.
     }
   }, []);
 
-  const restartTutorial = useCallback(() => {
-    // New tutorial IDs trigger replay without remounting the navigation tree.
-    setTourRun(run => run + 1);
+  const restartTutorial = useCallback(async () => {
+    const currentScreen = navigationRef.getCurrentRoute()?.name;
+
+    const tutorialId =
+      currentScreen === 'HomeScreen'
+        ? 'home-premium-tour'
+        : currentScreen === 'ProfileScreen'
+          ? 'profile-premium-tour'
+          : null;
+
+    if (!tutorialId) {
+      return;
+    }
+
+    try {
+      await resetTutorial(tutorialId);
+    } catch (error) {
+      console.warn('[SmartOnboarding] Reset failed', error);
+    }
   }, []);
 
   const handleTutorialComplete = useCallback((id: string, skipped: boolean): void => {
     console.log('[SmartOnboarding] Completed', id, skipped);
   }, []);
 
-  const handleTutorialError = useCallback((error: unknown): void => {
+
+    const handleTutorialError = useCallback((error: unknown): void => {
     console.warn('[SmartOnboarding]', error);
   }, []);
-
   const handleCTAPress = useCallback((event: TutorialCTAEvent): void => {
     console.log('[SmartOnboarding] CTA', event);
   }, []);
@@ -147,6 +162,7 @@ export default function App() {
     <SmartOnboardingProvider
       screenName={screenName}
       tutorials={activeTutorials}
+      storage={AsyncStorage}
       defaultCTAStyles={CTA_DEFAULTS}
       onCTAPress={handleCTAPress}
       onComplete={handleTutorialComplete}
