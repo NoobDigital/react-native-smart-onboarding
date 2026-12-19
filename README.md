@@ -13,21 +13,21 @@ Built by Noob Digital for reusable onboarding, feature announcements, and guided
 ### iOS Preview
 
 <p align="center">
-  <img src="docs/screenshots/ios-welcome-spotlight.png" width="240" alt="iOS welcome spotlight" />
+  <img src="docs/screenshots/ios-welcome-spotlight.png" width="180" alt="iOS welcome spotlight" />
   &nbsp;
-  <img src="docs/screenshots/ios-profile-highlight.png" width="240" alt="iOS profile spotlight" />
+  <img src="docs/screenshots/ios-profile-highlight.png" width="180" alt="iOS profile spotlight" />
   &nbsp;
-  <img src="docs/screenshots/ios-auto-scroll-spotlight.png" width="240" alt="iOS automatic scrolling spotlight" />
+  <img src="docs/screenshots/ios-auto-scroll-spotlight.png" width="180" alt="iOS automatic scrolling spotlight" />
 </p>
 
 ### Android Preview
 
 <p align="center">
-  <img src="docs/screenshots/android-welcome-spotlight.png" width="240" alt="Android welcome spotlight" />
+  <img src="docs/screenshots/android-welcome-spotlight.png" width="180" alt="Android welcome spotlight" />
   &nbsp;
-  <img src="docs/screenshots/android-profile-highlight.png" width="240" alt="Android profile spotlight" />
+  <img src="docs/screenshots/android-profile-highlight.png" width="180" alt="Android profile spotlight" />
   &nbsp;
-  <img src="docs/screenshots/android-auto-scroll-spotlight.png" width="240" alt="Android automatic scrolling spotlight" />
+  <img src="docs/screenshots/android-auto-scroll-spotlight.png" width="180" alt="Android automatic scrolling spotlight" />
 </p>
 
 ## Contents
