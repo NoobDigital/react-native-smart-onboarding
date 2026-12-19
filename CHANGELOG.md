@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-19
+
+### Fixed
+
+- Android hardware Back now dismisses an active tutorial without navigating the underlying screen.
+- Prevented stale spotlights from remaining visible when a tutorial step fails to resolve.
+- Improved handling of cancelled native requests during screen transitions.
+- Prevented outdated tutorial effects from dismissing newer overlays.
+- Ensured tutorial completion callbacks execute even when native dismissal reports an error.
+
+### Changed
+
+- Improved tutorial lifecycle cleanup and error handling.
+- No changes to the public API, native targeting, or scrolling configuration.
+
+
 ## [0.3.0] - 2026-12-19
 
 ### Added
@@ -50,6 +66,7 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - `onCTAPress` events for skip, back, next, and finish, and `onComplete` for completed/skipped tours.
 - SampleApp demonstrations for Home/Profile navigation, targeting, and tutorial restart.
 
+[0.3.1]: https://github.com/NoobDigital/react-native-smart-onboarding/releases/tag/v0.3.1
 [0.3.0]: https://github.com/NoobDigital/react-native-smart-onboarding/releases/tag/v0.3.0
 [0.2.0]: https://github.com/NoobDigital/react-native-smart-onboarding/releases/tag/v0.2.0
 [0.1.0]: https://github.com/NoobDigital/react-native-smart-onboarding/releases/tag/v0.1.0
