@@ -72,11 +72,58 @@ const TUTORIALS: Tutorial[] = [
           // Deliberately no fallback: a failed nativeID lookup is visible during testing.
         },
         style: {
-          shape: 'circle', overlayOpacity: 0.8,
-          borderColor: '#F59E0B', glowEnabled: true, glowColor: '#F59E0B',
-          glowRadius: 18, titleColor: '#FCD34D', descriptionColor: '#FFFFFF',
+          shape: 'circle',
+          overlayOpacity: 0.8,
+          borderColor: '#F59E0B',
+          glowEnabled: true,
+          glowColor: '#F59E0B',
+          glowRadius: 18,
+          titleColor: '#FCD34D',
+          descriptionColor: '#FFFFFF',
         },
-        ctaStyles: { finish: { label: 'Done', backgroundColor: '#F59E0B', textColor: '#111827' } },
+        ctaStyles: {
+          next: {
+            label: 'Continue',
+            backgroundColor: '#F59E0B',
+            textColor: '#111827',
+          },
+        },
+      },
+      {
+        presentation: 'immersive',
+        title: 'Automatic Scrolling',
+        description:
+          'Smart Onboarding automatically scrolls to off-screen elements before highlighting them.',
+
+        target: {
+          mode: 'selector',
+          selectors: [
+            {
+              type: 'nativeId',
+              value: 'home-offscreen-cta',
+            },
+          ],
+          padding: 10,
+        },
+
+        style: {
+          shape: 'roundedRectangle',
+          overlayOpacity: 0.8,
+          borderColor: '#A78BFA',
+          glowEnabled: true,
+          glowColor: '#A78BFA',
+          glowRadius: 18,
+          titleColor: '#C4B5FD',
+          descriptionColor: '#FFFFFF',
+        },
+
+        ctaStyles: {
+          finish: {
+            label: 'Done',
+            backgroundColor: '#A78BFA',
+            textColor: '#111827',
+          },
+        },
       },
     ],
   },
@@ -151,7 +198,7 @@ export default function App() {
   }, []);
 
 
-    const handleTutorialError = useCallback((error: unknown): void => {
+  const handleTutorialError = useCallback((error: unknown): void => {
     console.warn('[SmartOnboarding]', error);
   }, []);
   const handleCTAPress = useCallback((event: TutorialCTAEvent): void => {

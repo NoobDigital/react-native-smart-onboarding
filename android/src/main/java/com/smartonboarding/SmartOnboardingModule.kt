@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -14,7 +15,9 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -103,7 +106,7 @@ private class TutorialLayer(activity: Activity, val callback: (String) -> Unit) 
    val inset = rootWindowInsets?.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
    if (inset != null) return RectF(inset.left.toFloat(), inset.top.toFloat(), (width - inset.right).toFloat(), (height - inset.bottom).toFloat())
   }
-  val rect = android.graphics.Rect(); getWindowVisibleDisplayFrame(rect)
+  val rect = Rect(); getWindowVisibleDisplayFrame(rect)
   val loc = IntArray(2); getLocationOnScreen(loc)
   return RectF(max(0, rect.left - loc[0]).toFloat(), max(0, rect.top - loc[1]).toFloat(), min(width, rect.right - loc[0]).toFloat(), min(height, rect.bottom - loc[1]).toFloat())
  }
@@ -162,11 +165,11 @@ private class TutorialLayer(activity: Activity, val callback: (String) -> Unit) 
 class SmartOnboardingModule(private val context: ReactApplicationContext) : ReactContextBaseJavaModule(context) {
  override fun getName() = "SmartOnboarding"
  private var overlay: TutorialLayer? = null
+ private var generation = 0
  private fun remove() { overlay?.let { (it.parent as? ViewGroup)?.removeView(it) }; overlay = null }
  private fun emit(action: String) { context.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java).emit("SmartOnboardingAction", Arguments.createMap().apply { putString("action", action) }) }
 
- // Resolve RN nativeID from its keyed native tag. Avoid relying on a particular
- // generated R class: RN resources can be namespaced differently by version.
+ // Existing Paper/Fabric nativeID resolution retained.
  private fun resolveNativeId(view: View, value: String): Boolean {
   if (value.isEmpty()) return false
   if (view.tag is String && view.tag == value) return true
@@ -175,25 +178,17 @@ class SmartOnboardingModule(private val context: ReactApplicationContext) : Reac
    view.resources.getIdentifier("view_tag_native_id", "id", "com.facebook.react"),
    view.resources.getIdentifier("view_tag_native_id", "id", view.context.packageName)
   )
-  for (key in keys) {
-   if (key != 0 && view.getTag(key) == value) return true
-  }
+  for (key in keys) { if (key != 0 && view.getTag(key) == value) return true }
   try {
    val key = Class.forName("com.facebook.react.R\$id").getField("view_tag_native_id").getInt(null)
    if (view.getTag(key) == value) return true
   } catch (_: ReflectiveOperationException) { }
   return false
  }
-
  private fun matchesAccessibilityLabel(view: View, value: String): Boolean =
   value.isNotEmpty() && view.contentDescription?.toString() == value
-
- // Existing text selector: intentionally unchanged.
  private fun matchesTextAndroid(view: View, value: String): Boolean {
-  if (view is TextView) {
-   val plain = view.text?.toString()
-   if (plain == value) return true
-  }
+  if (view is TextView) { if (view.text?.toString() == value) return true }
   if (view.contentDescription?.toString() == value) return true
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
    if (view.accessibilityPaneTitle?.toString() == value) return true
@@ -213,9 +208,7 @@ class SmartOnboardingModule(private val context: ReactApplicationContext) : Reac
   if (root is ViewGroup) {
    for (i in 0 until root.childCount) {
     val child = root.getChildAt(i)
-    if (child !== overlay) {
-     find(child, type, value)?.let { return it }
-    }
+    if (child !== overlay) find(child, type, value)?.let { return it }
    }
   }
   return null
@@ -260,23 +253,82 @@ class SmartOnboardingModule(private val context: ReactApplicationContext) : Reac
   if (listOf(x, y, w, h).any { !it.isFinite() } || x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > 1 || y + h > 1) return null
   return RectF(safe.left + x * safe.width(), safe.top + y * safe.height(), safe.left + (x + w) * safe.width(), safe.top + (y + h) * safe.height())
  }
+
+ // New in 0.3.0: only mounted selector targets are eligible for automatic scrolling.
+ private fun selectorView(target: ReadableMap, root: ViewGroup): View? {
+  if (target.str("mode", "relative") != "selector") return null
+  val selectors = try { target.getArray("selectors") } catch (_: Exception) { null } ?: return null
+  for (i in 0 until selectors.size()) {
+   val selector = selectors.getMap(i) ?: continue
+   val value = selector.str("value")
+   if (value.isNotBlank()) find(root, selector.str("type"), value)?.let { return it }
+  }
+  return null
+ }
+ private fun visible(view: View, root: ViewGroup): Boolean {
+  if (!view.isShown || !view.isAttachedToWindow || view.width <= 0 || view.height <= 0) return false
+  val clipped = Rect()
+  if (!view.getGlobalVisibleRect(clipped)) return false
+  val location = IntArray(2); view.getLocationOnScreen(location)
+  val bounds = Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
+  val viewport = Rect()
+  if (!root.getGlobalVisibleRect(viewport)) return false
+  return clipped.contains(bounds) && viewport.contains(bounds)
+ }
+ private fun scrollIntoView(view: View): Boolean {
+  var parent = view.parent
+  var scrollable = false
+  while (parent is View) {
+   if (parent is ScrollView || parent is HorizontalScrollView || parent.javaClass.name.contains("ReactScrollView") || parent.javaClass.name.contains("ReactHorizontalScrollView") || parent.javaClass.name.contains("RecyclerView")) {
+    scrollable = true
+   }
+   parent = parent.parent
+  }
+  if (!scrollable) return false
+  val margin = (72 * context.resources.displayMetrics.density).toInt()
+
+  val rect = Rect(
+    0,
+    0,
+    view.width,
+    view.height + margin
+  )
+  return view.requestRectangleOnScreen(rect, true)
+ }
+ private fun display(step: ReadableMap, target: ReadableMap, root: ViewGroup, activity: Activity, promise: Promise) {
+  val rect = resolve(target, root) ?: throw IllegalArgumentException("TARGET_NOT_FOUND")
+  val previous = overlay
+  val layer = if (previous != null && previous.parent === root) previous else {
+   remove(); TutorialLayer(activity, ::emit).also { root.addView(it, ViewGroup.LayoutParams(-1, -1)); overlay = it }
+  }
+  layer.update(step, rect); promise.resolve(true)
+ }
  @ReactMethod fun show(step: ReadableMap, promise: Promise) {
   context.runOnUiQueueThread {
+   val token = ++generation
    try {
     val activity = context.currentActivity ?: throw IllegalStateException("No foreground Activity")
     val root = activity.window.decorView as ViewGroup
     val target = step.map("target") ?: throw IllegalArgumentException("Missing target")
-    val rect = resolve(target, root) ?: throw IllegalArgumentException("TARGET_NOT_FOUND")
-    val previous = overlay
-    val layer = if (previous != null && previous.parent === root) previous else {
-     remove(); TutorialLayer(activity, ::emit).also { root.addView(it, ViewGroup.LayoutParams(-1, -1)); overlay = it }
+    val view = selectorView(target, root)
+    if (view != null && !visible(view, root) && scrollIntoView(view)) {
+     // Wait for the native scroll/layout pass, then verify the final target position.
+     root.post {
+      if (token != generation) { promise.reject("CANCELLED", "Tutorial request cancelled"); return@post }
+      try {
+       if (!visible(view, root)) throw IllegalArgumentException("TARGET_NOT_VISIBLE")
+       display(step, target, root, activity, promise)
+      } catch (error: Exception) { promise.reject("SHOW_FAILED", error.message, error) }
+     }
+    } else {
+     if (view != null && !visible(view, root)) throw IllegalArgumentException("TARGET_NOT_VISIBLE")
+     display(step, target, root, activity, promise)
     }
-    layer.update(step, rect); promise.resolve(true)
    } catch (error: Exception) { promise.reject("SHOW_FAILED", error.message, error) }
   }
  }
- @ReactMethod fun hide(promise: Promise) { context.runOnUiQueueThread { remove(); promise.resolve(true) } }
+ @ReactMethod fun hide(promise: Promise) { context.runOnUiQueueThread { generation++; remove(); promise.resolve(true) } }
  @ReactMethod fun addListener(eventName: String) {}
  @ReactMethod fun removeListeners(count: Int) {}
- override fun invalidate() { context.runOnUiQueueThread { remove() }; super.invalidate() }
+ override fun invalidate() { context.runOnUiQueueThread { generation++; remove() }; super.invalidate() }
 }

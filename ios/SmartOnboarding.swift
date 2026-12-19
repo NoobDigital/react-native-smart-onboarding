@@ -173,6 +173,7 @@ private final class TutorialView: UIView {
 @objc(SmartOnboarding)
 public final class SmartOnboarding: RCTEventEmitter {
  private weak var overlay: TutorialView?
+ private var generation = 0
  @objc public override static func requiresMainQueueSetup() -> Bool { true }
  public override func supportedEvents() -> [String]! { ["SmartOnboardingAction"] }
 
@@ -180,25 +181,15 @@ public final class SmartOnboarding: RCTEventEmitter {
   guard !value.isEmpty else { return false }
   return view.accessibilityLabel == value
  }
-private func matchesNativeId(_ view: UIView, value: String) -> Bool {
-    guard !value.isEmpty else { return false }
-
-    // Fabric: RCTViewComponentView.nativeId
-    // Paper:  UIView+React nativeID
-    // Checking both keeps the selector working before and after the Fabric migration.
-    for key in ["nativeId", "nativeID"] {
-        let selector = NSSelectorFromString(key)
-        if view.responds(to: selector),
-           let id = view.value(forKey: key) as? String,
-           id == value {
-            return true
-        }
-    }
-
-    // testID lands here on both architectures.
-    return view.accessibilityIdentifier == value
-}
- // Existing text selector: intentionally unchanged.
+ private func matchesNativeId(_ view: UIView, value: String) -> Bool {
+  guard !value.isEmpty else { return false }
+  // Fabric: RCTViewComponentView.nativeId; Paper: UIView+React nativeID.
+  for key in ["nativeId", "nativeID"] {
+   let selector = NSSelectorFromString(key)
+   if view.responds(to: selector), let id = view.value(forKey: key) as? String, id == value { return true }
+  }
+  return view.accessibilityIdentifier == value
+ }
  private func matchesText(_ view: UIView, value: String) -> Bool {
   if let label = view as? UILabel {
    if label.text == value || label.attributedText?.string == value { return true }
@@ -208,7 +199,6 @@ private func matchesNativeId(_ view: UIView, value: String) -> Bool {
   }
   if view.accessibilityLabel == value { return true }
   if let accValue = view.accessibilityValue as? String, accValue == value { return true }
-  // Safe KVC check for views (such as custom/Fabric text views) that expose attributedText
   if view.responds(to: NSSelectorFromString("attributedText")),
    let attr = view.value(forKey: "attributedText") as? NSAttributedString,
    attr.string == value { return true }
@@ -260,33 +250,100 @@ private func matchesNativeId(_ view: UIView, value: String) -> Bool {
   return CGRect(x: area.minX + CGFloat(x.doubleValue)*area.width, y: area.minY + CGFloat(y.doubleValue)*area.height,
    width: CGFloat(w.doubleValue)*area.width, height: CGFloat(h.doubleValue)*area.height)
  }
+
+ // New in 0.3.0: scroll mounted selector targets without changing the public API.
+ private func selectorView(_ target: [String: Any], window: UIWindow) -> UIView? {
+  guard target["mode"] as? String == "selector" else { return nil }
+  for selector in target["selectors"] as? [[String: String]] ?? [] {
+   guard let type = selector["type"], let value = selector["value"], !value.isEmpty else { continue }
+   if let view = find(window, type: type, value: value) { return view }
+  }
+  return nil
+ }
+ private func fullyVisible(_ view: UIView, window: UIWindow) -> Bool {
+  guard view.window === window, !view.isHidden, view.alpha > 0.01, !view.bounds.isEmpty else { return false }
+  let rect = view.convert(view.bounds, to: window)
+  guard window.bounds.contains(rect) else { return false }
+  var parent = view.superview
+  while let current = parent {
+   if current.isHidden || current.alpha <= 0.01 { return false }
+   if current.clipsToBounds && !current.convert(current.bounds, to: window).contains(rect) { return false }
+   parent = current.superview
+  }
+  return true
+ }
+ private func scrollIntoView(_ view: UIView) -> Bool {
+  var parent = view.superview
+  var scrolled = false
+  while let current = parent {
+   if let scroll = current as? UIScrollView, scroll.isScrollEnabled {
+    let before = scroll.contentOffset
+    let rect = view.convert(view.bounds, to: scroll)
+
+    let expanded = CGRect(
+      x: rect.minX,
+      y: rect.minY,
+      width: rect.width,
+      height: rect.height + 72
+    )
+
+    scroll.scrollRectToVisible(
+      expanded,
+      animated: false
+    )
+    scrolled = scrolled || scroll.contentOffset != before
+   }
+   parent = current.superview
+  }
+  return scrolled
+ }
+ private func display(_ dict: [String: Any], target: [String: Any], window: UIWindow, resolvePromise: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
+  guard let rect = resolve(target, window: window) else {
+   reject("TARGET_NOT_FOUND", "Target cannot be resolved", nil); return
+  }
+  let previous = overlay
+  let view: TutorialView
+  if let existing = previous, existing.window === window { view = existing }
+  else {
+   previous?.stop(); previous?.removeFromSuperview()
+   view = TutorialView(frame: window.bounds)
+   view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+   view.action = { [weak self] action in self?.sendEvent(withName: "SmartOnboardingAction", body: ["action": action]) }
+   window.addSubview(view); overlay = view
+  }
+  view.configure(dict, window: window, focus: rect, animated: previous === view)
+  resolvePromise(true)
+ }
  @objc(show:resolver:rejecter:)
  public func show(_ step: NSDictionary, resolver resolvePromise: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
   DispatchQueue.main.async {
+   self.generation += 1
+   let token = self.generation
    guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
     .filter({ $0.activationState == .foregroundActive }).flatMap({ $0.windows }).first(where: { $0.isKeyWindow }) else {
     reject("NO_WINDOW", "No active application window", nil); return
    }
-   guard let dict = step as? [String: Any], let target = dict["target"] as? [String: Any],
-    let rect = self.resolve(target, window: window) else {
+   guard let dict = step as? [String: Any], let target = dict["target"] as? [String: Any] else {
     reject("TARGET_NOT_FOUND", "Target cannot be resolved", nil); return
    }
-   let previous = self.overlay
-   let view: TutorialView
-   if let existing = previous, existing.window === window { view = existing }
-   else {
-    previous?.stop(); previous?.removeFromSuperview()
-    view = TutorialView(frame: window.bounds)
-    view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    view.action = { [weak self] action in self?.sendEvent(withName: "SmartOnboardingAction", body: ["action": action]) }
-    window.addSubview(view); self.overlay = view
+   if let view = self.selectorView(target, window: window), !self.fullyVisible(view, window: window) {
+    guard self.scrollIntoView(view) else {
+     reject("TARGET_NOT_VISIBLE", "Target cannot be scrolled into view", nil); return
+    }
+    DispatchQueue.main.async {
+     guard token == self.generation else { reject("CANCELLED", "Tutorial request cancelled", nil); return }
+     guard self.fullyVisible(view, window: window) else {
+      reject("TARGET_NOT_VISIBLE", "Target is outside the visible area", nil); return
+     }
+     self.display(dict, target: target, window: window, resolvePromise: resolvePromise, reject: reject)
+    }
+   } else {
+    self.display(dict, target: target, window: window, resolvePromise: resolvePromise, reject: reject)
    }
-   view.configure(dict, window: window, focus: rect, animated: previous === view)
-   resolvePromise(true)
   }
  }
  @objc(hide:rejecter:)
  public func hide(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
-  DispatchQueue.main.async { self.overlay?.stop(); self.overlay?.removeFromSuperview(); self.overlay = nil; resolve(true) }
+  DispatchQueue.main.async { self.generation += 1; self.overlay?.stop(); self.overlay?.removeFromSuperview(); self.overlay = nil; resolve(true) }
  }
 }

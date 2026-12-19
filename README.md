@@ -1,57 +1,66 @@
 # @noobdigital/react-native-smart-onboarding
 
-**Native Spotlight, Guided Onboarding & Feature Discovery for React Native.**
- Create interactive spotlights, guided product tours, and feature walkthroughs to help users discover and understand your app. Configure tutorials centrally, highlight existing UI elements without additional wrappers, and control tutorial visibility with built-in persistence and display limits.
+**Native Spotlight, Guided Onboarding & Feature Discovery for React Native**
+
+Create interactive spotlights, guided product tours, and feature walkthroughs to help users discover your app. Configure tutorials centrally, highlight existing UI elements without onboarding wrappers, automatically bring mounted off-screen targets into view, and control tutorial frequency with optional persistence and display limits.
 
 Built by Noob Digital for reusable onboarding, feature announcements, and guided product tours.
 
-> **Core principle: Configure once at the application root. Target existing UI. Reuse tutorials across screens.**
+> **Configure once at the application root. Target existing UI. Reuse tutorials across screens.**
 
 ## Preview
 
-<h3 align="center">📱 iOS Preview</h3>
+### iOS Preview
+
 <p align="center">
-  <img src="docs/screenshots/ios-welcome-spotlight.png" width="260" alt="iOS Welcome Spotlight" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/ios-profile-highlight.png" width="260" alt="iOS Profile Spotlight" />
+  <img src="docs/screenshots/ios-welcome-spotlight.png" width="240" alt="iOS welcome spotlight" />
+  &nbsp;
+  <img src="docs/screenshots/ios-profile-highlight.png" width="240" alt="iOS profile spotlight" />
+  &nbsp;
+  <img src="docs/screenshots/ios-auto-scroll-spotlight.png" width="240" alt="iOS automatic scrolling spotlight" />
 </p>
 
-<h3 align="center">🤖 Android Preview</h3>
+### Android Preview
+
 <p align="center">
-  <img src="docs/screenshots/android-welcome-spotlight.png" width="260" alt="Android Welcome Spotlight" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/android-profile-highlight.png" width="260" alt="Android Profile Spotlight" />
+  <img src="docs/screenshots/android-welcome-spotlight.png" width="240" alt="Android welcome spotlight" />
+  &nbsp;
+  <img src="docs/screenshots/android-profile-highlight.png" width="240" alt="Android profile spotlight" />
+  &nbsp;
+  <img src="docs/screenshots/android-auto-scroll-spotlight.png" width="240" alt="Android automatic scrolling spotlight" />
 </p>
 
 ## Contents
 
-- Why Smart Onboarding
-- Installation
-- Quick start
-- Screen integration
-- Targeting: four ways to find an element
-- Visual customization
-- Tutorial persistence and reset
-- CTA analytics
-- API reference
-- Platform notes
-- Troubleshooting
-- Example application
-- Contributing and support
+- [Why Smart Onboarding](#why-smart-onboarding)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [Screen integration](#screen-integration)
+- [Targeting](#targeting-four-ways-to-find-an-element)
+- [Automatic scrolling](#automatic-scrolling)
+- [Visual customization](#visual-customization)
+- [Tutorial persistence and reset](#tutorial-persistence-and-reset)
+- [CTA analytics](#cta-analytics)
+- [API reference](#api-reference)
+- [Platform notes](#platform-notes)
+- [Troubleshooting](#troubleshooting)
+- [Example application](#example-application)
+- [Contributing and support](#contributing-and-support)
 
 ## Why Smart Onboarding
 
-- **Root-level configuration:** one `SmartOnboardingProvider` selects tutorials by `screenName`.
-- **Four targeting mechanisms:** locate existing elements by **`nativeID`**, **visible text**, **`accessibilityLabel`**, or **coordinates** (relative and anchored geometry).
-- **No mandatory onboarding wrappers:** existing views can be targeted without adding an `OnboardingTarget` component to every screen.
+- **Root-level configuration:** One `SmartOnboardingProvider` selects tutorials using `screenName`.
+- **Four targeting mechanisms:** Existing `nativeID`, visible text, `accessibilityLabel`, or coordinates (relative rectangles and anchored geometry).
+- **No mandatory wrappers:** Target existing views without adding an `OnboardingTarget` component to each screen.
+- **Automatic scrolling:** Bring mounted off-screen selector targets into view in supported scroll containers before displaying the spotlight.
 - **Native overlays:** UIKit on iOS and Android Views on Android.
-- **Configurable presentation:** immersive/card layouts, shapes, colors, glow, typography, and CTA styles.
-- **Persistent completion :** SDK-managed AsyncStorage tracking helps avoid replaying completed tutorials after app relaunch.
-- **Display frequency control :** `maxDisplayCount` limits how many times a tutorial can be displayed.
-- **Analytics-neutral:** CTA and completion callbacks belong to your app; no analytics vendor is built in.
-- **Backend-ready:** tutorial objects can come from your configuration service after validation.
+- **Customizable presentation:** Immersive/card layouts, shapes, colors, glow, typography, and CTA themes.
+- **Optional persistence:** Provide a storage adapter, such as AsyncStorage, to retain display counts across launches.
+- **Display frequency control:** `maxDisplayCount` limits tutorial presentations.
+- **Analytics-neutral:** CTA and completion callbacks integrate with your own analytics.
+- **Backend-ready:** Tutorial configurations can be supplied by your service after validation.
 
-**What “no wrappers” means:** You do not need to instrument every component with an onboarding wrapper. Text selectors can work with existing visible text; `nativeID` and `accessibilityLabel` selectors depend on those attributes already being present on a native view. For unlabeled elements, use coordinates or add stable metadata where appropriate. The SDK cannot automatically infer the meaning of arbitrary UI elements.
+**What “no wrappers” means:** You do not need to wrap each target in an onboarding-specific component. Text selectors can match existing text; `nativeID` and `accessibilityLabel` require corresponding metadata on a native view. For unlabeled elements, use coordinates or add stable metadata where appropriate. The SDK cannot infer the meaning of arbitrary UI elements.
 
 ## Installation
 
@@ -67,15 +76,13 @@ For iOS, install pods in the consuming app:
 cd ios && pod install && cd ..
 ```
 
-Rebuild after adding or changing native SDK code; a JavaScript reload is not sufficient.
+Rebuild the app after adding or changing native SDK code. A Metro reload alone is not sufficient.
 
-**Compatibility:** The development sample uses React Native 0.86.0 (Fabric). The SDK aims to support both Old and New Architecture; test your specific React Native and platform versions before production rollout. No universal minimum-version matrix is certified here.
-
-**Persistence dependency :** AsyncStorage is used internally by the SDK. Check the published package's dependency declarations and your consuming application's native installation before upgrading.
+**Compatibility:** The example app uses React Native 0.86.0 with Fabric. The native selector paths account for Paper and Fabric; validate the specific React Native version, architecture, and device combinations used by your application. No universal minimum-version matrix is certified here.
 
 ## Quick start
 
-Define tutorials once at the application root:
+Define tutorials at the application root:
 
 ```tsx
 import React from 'react';
@@ -122,10 +129,8 @@ export function OnboardingRoot({ screenName, children }: {
       screenName={screenName}
       tutorials={tutorials}
       onCTAPress={onCTAPress}
-      onComplete={(id: string, skipped: boolean) =>
-        console.log('Tutorial complete', id, skipped)
-      }
-      onError={(error: unknown) => console.warn('Onboarding', error)}
+      onComplete={(id, skipped) => console.log('Tutorial complete', id, skipped)}
+      onError={(error) => console.warn('Onboarding', error)}
     >
       {children}
     </SmartOnboardingProvider>
@@ -135,7 +140,7 @@ export function OnboardingRoot({ screenName, children }: {
 
 ## Screen integration
 
-The provider receives the **current screen name**; it does not independently inspect React Navigation state. Keep route tracking at the root:
+The provider receives the current screen name. It does not independently inspect React Navigation state. Keep route tracking at the root:
 
 ```tsx
 import React, { useCallback, useState } from 'react';
@@ -144,7 +149,7 @@ import { SmartOnboardingProvider, type Tutorial } from '@noobdigital/react-nativ
 import RootNavigator, { type RootStackParamList } from './src/navigation/RootNavigator';
 
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
-const tutorials: Tutorial[] = []; // supply central tutorial configuration
+const tutorials: Tutorial[] = []; // Replace with your central tutorial configuration.
 
 export default function App() {
   const [screenName, setScreenName] = useState('');
@@ -168,23 +173,22 @@ export default function App() {
 }
 ```
 
-Native-stack navigation can update JS state before the destination native view is laid out. If a selector reports `TARGET_NOT_FOUND` during a transition, coordinate tutorial startup with screen readiness. `onStateChange` alone does not guarantee layout completion.
+Native-stack navigation may update JavaScript state before the destination native view is laid out. If a selector reports `TARGET_NOT_FOUND` during a transition, coordinate tutorial startup with screen readiness. `onStateChange` alone does not guarantee layout completion.
 
 ## Targeting: four ways to find an element
 
-**Smart Onboarding supports four targeting mechanisms on iOS and Android.** All are configured through `TutorialStep.target`; none requires an onboarding wrapper.
+All targets are configured through `TutorialStep.target`; none requires an onboarding wrapper.
 
-| Mechanism | Target configuration | Best use | Important consideration |
+| Mechanism | Configuration | Best use | Consideration |
 |---|---|---|---|
-| **1. `nativeID`** | `mode: 'selector'`, `type: 'nativeId'` | Stable identifiers already present on views | Must exist on the mounted native view; Paper/Fabric resolution differs. |
-| **2. Visible text** | `mode: 'selector'`, `type: 'text'` | Existing labels without additional instrumentation | Text changes with localization or content updates. |
-| **3. `accessibilityLabel`** | `mode: 'selector'`, `type: 'accessibilityLabel'` | Accessible controls and labeled elements | Requires a matching label exposed on a native view. |
-| **4. Coordinates** | `mode: 'relative'` or `mode: 'anchor'` | Predictable regions or fallback targets | Geometry varies with device, safe area, and layout. |
+| **`nativeID`** | `mode: 'selector'`, `type: 'nativeId'` | Stable native identifiers | The view must be mounted; Paper/Fabric resolution differs. |
+| **Visible text** | `mode: 'selector'`, `type: 'text'` | Existing labels | Text may change with localization or content updates. |
+| **`accessibilityLabel`** | `mode: 'selector'`, `type: 'accessibilityLabel'` | Accessible controls | Requires matching native accessibility metadata. |
+| **Coordinates** | `mode: 'relative'` or `mode: 'anchor'` | Predictable regions or fallbacks | Geometry varies by device, layout, and safe area. |
 
 ### 1. Target by `nativeID`
 
 ```tsx
-// Existing application UI; no onboarding wrapper required.
 <TouchableOpacity nativeID="account-settings" onPress={openSettings}>
   <Text>Settings</Text>
 </TouchableOpacity>
@@ -198,7 +202,7 @@ const target = {
 };
 ```
 
-Prefer stable, unique identifiers where they already exist. `nativeID` is not interchangeable with `testID` on iOS.
+Prefer stable, unique identifiers. `nativeID` and `testID` should not be treated as interchangeable.
 
 ### 2. Target by visible text
 
@@ -214,7 +218,7 @@ const target = {
 };
 ```
 
-This can target existing text without adding identifiers. Ensure the configured text matches the rendered language and content; test duplicate labels.
+The configured value must match rendered content. Test localized and duplicate labels.
 
 ### 3. Target by `accessibilityLabel`
 
@@ -236,11 +240,11 @@ const target = {
 };
 ```
 
-Use existing accessibility metadata when available. Accessibility properties should primarily serve assistive technologies, not be changed solely to satisfy onboarding.
+Accessibility metadata should primarily serve assistive technologies, not be changed solely for onboarding.
 
 ### 4. Target by coordinates
 
-**Relative coordinates:** fractions of the selected coordinate space, not fixed pixels.
+Relative coordinates are fractions of the selected coordinate space, not fixed pixels:
 
 ```ts
 const relativeTarget = {
@@ -250,7 +254,7 @@ const relativeTarget = {
 };
 ```
 
-**Anchored coordinates:** position a fixed-size region relative to a screen edge.
+Anchored coordinates position a fixed-size region relative to a screen edge:
 
 ```ts
 const anchorTarget = {
@@ -262,11 +266,9 @@ const anchorTarget = {
 };
 ```
 
-Coordinates are useful when a stable selector is unavailable, but **are not guaranteed to identify the same element on every device**. Validate safe-area insets, orientation, font scaling, responsive layouts, and different screen sizes.
+Coordinates are **not guaranteed to identify the same element on every device**. Validate safe-area insets, orientation, font scaling, and responsive layouts.
 
 ### Ordered selectors with coordinate fallback
-
-Prefer stable metadata, then accessible labels or visible text. Provide a geometry fallback only when appropriate:
 
 ```ts
 const target = {
@@ -284,11 +286,46 @@ const target = {
 };
 ```
 
-**Selector verification:** Temporarily remove `fallback` when debugging. Otherwise a successful coordinate fallback can conceal a failed selector. A target must be mounted, visible in the native hierarchy, and have measurable bounds when resolution occurs.
+Temporarily remove `fallback` when debugging selector resolution; otherwise a coordinate fallback can conceal a failed selector.
+
+## Automatic scrolling
+
+When a **mounted selector target** is outside the visible viewport, Smart Onboarding attempts to scroll it into view before showing the spotlight. No extra onboarding wrapper, scroll ref, or JavaScript configuration is required.
+
+```tsx
+<ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
+  <Text>Explore the screen</Text>
+  {/* Other screen content */}
+  <Pressable nativeID="advanced-features" collapsable={false} onPress={openFeatures}>
+    <Text>Explore Advanced Features</Text>
+  </Pressable>
+</ScrollView>
+```
+
+```ts
+const step = {
+  title: 'Discover more',
+  description: 'Explore advanced features below.',
+  target: {
+    mode: 'selector' as const,
+    selectors: [{ type: 'nativeId' as const, value: 'advanced-features' }],
+    padding: 10,
+  },
+};
+```
+
+**Behavior and limits:**
+
+- Already-visible targets are highlighted without an intentional scroll.
+- Mounted off-screen targets can be brought into view in supported native scroll containers, including React Native `ScrollView` and mounted `FlatList` content.
+- Scrolling is bounded by the scroll container's available content and insets. A target at the very end of a list may need sufficient bottom content padding for comfortable spotlight spacing.
+- **Virtualized `FlatList` items that have not mounted cannot be discovered by native selector traversal.** Automatic index-based scrolling is not provided.
+- Nested/custom scrolling, clipping, and platform-specific timing should be validated in the consuming app. If a target cannot be made visible, the native module may report `TARGET_NOT_VISIBLE`.
+- Automatic scrolling applies to selector targets, not coordinate-based regions.
 
 ## Visual customization
 
-Supported spotlight shapes: `rectangle`, `roundedRectangle`, `circle`. Presentation: `card` or `immersive`.
+Supported shapes: `rectangle`, `roundedRectangle`, `circle`. Presentation modes: `card`, `immersive`.
 
 ```ts
 const step = {
@@ -317,28 +354,60 @@ const step = {
 };
 ```
 
-CTA themes can be configured globally (`defaultCTAStyles`), per tutorial (`ctaStyles`), or per step (`ctaStyles`). Specific button keys (`skip`, `back`, `next`, `finish`) override shared `default` fields. Some styling fields may not yet be implemented identically by both native renderers; verify on both platforms.
+CTA themes can be configured globally (`defaultCTAStyles`), per tutorial (`ctaStyles`), or per step (`ctaStyles`). Button-specific keys (`skip`, `back`, `next`, `finish`) override shared `default` fields. Some styling options may differ between native renderers; verify on both platforms.
 
-## Tutorial persistence and reset 
+## Tutorial persistence and reset
 
-The SDK uses **AsyncStorage** to persist tutorial completion records. Completed tutorials can therefore remain completed across app relaunches. The consuming app does not need to build its own persistence adapter.
-
-### Clear persisted tutorial data
-
-Import the storage utility and call it when the user explicitly requests a reset, such as from a settings or development screen:
+The provider supports an optional `storage` adapter. Supply AsyncStorage to persist display counts across app relaunches. Without storage, counts and completion state are held in memory for the provider's lifetime.
 
 ```tsx
-import { Pressable, Text } from 'react-native';
-import { clearTutorialStorage } from '@noobdigital/react-native-smart-onboarding';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-<Pressable onPress={clearTutorialStorage} accessibilityRole="button">
-  <Text>Clear Tutorial Storage</Text>
-</Pressable>
+<SmartOnboardingProvider
+  screenName={screenName}
+  tutorials={tutorials}
+  storage={AsyncStorage}
+>
+  {children}
+</SmartOnboardingProvider>
 ```
 
-`clearTutorialStorage()` is asynchronous. If your app needs to report success or handle storage errors, use an async handler with `try/catch`:
+Install and configure AsyncStorage in your application if you use this option. The SDK's storage adapter interface also supports other implementations exposing `getItem`, `setItem`, and `removeItem`.
+
+### Limit presentations with `maxDisplayCount`
+
+```ts
+const tutorial = {
+  id: 'feature-tour',
+  screen: 'HomeScreen',
+  maxDisplayCount: 3,
+  steps: [/* your steps */],
+};
+```
+
+A positive `maxDisplayCount` limits how many times the tutorial can be presented. A value of `0`, or omitting the property, leaves the tutorial unlimited. With a storage adapter, the count persists across app launches. The count is recorded when the tutorial is first shown, not only when it is completed.
+
+### Reset a specific tutorial
 
 ```tsx
+import { resetTutorial } from '@noobdigital/react-native-smart-onboarding';
+
+const restartHomeTour = async () => {
+  try {
+    await resetTutorial('home-tour');
+  } catch (error) {
+    console.warn('Unable to restart tutorial', error);
+  }
+};
+```
+
+`resetTutorial(tutorialId)` clears that tutorial's in-memory state and stored count (when storage is configured), then triggers reevaluation of the active screen.
+
+### Clear tutorial storage
+
+```tsx
+import { clearTutorialStorage } from '@noobdigital/react-native-smart-onboarding';
+
 const handleClearStorage = async () => {
   try {
     await clearTutorialStorage();
@@ -349,27 +418,9 @@ const handleClearStorage = async () => {
 };
 ```
 
-**Important:** Clearing persisted data does not by itself guarantee that an already-mounted provider will immediately replay a tutorial. In-memory completion state and currently displayed overlays are separate concerns. Use the appropriate tutorial restart flow when an immediate replay is required.
+`clearTutorialStorage()` clears the onboarding-owned indexed count keys and resets in-memory state. It does **not** clear unrelated application storage. Both reset helpers require a mounted `SmartOnboardingProvider`.
 
-### Reset a specific tutorial
-
- `resetTutorial()` for resetting one tutorial rather than clearing all persisted completion records. Consult the installed TypeScript declaration for its exact argument signature before integrating it; this README does not assume an unverified parameter shape.
-
-### Limit tutorial display frequency with `maxDisplayCount`
-
-`maxDisplayCount` controls the maximum number of times a tutorial may be displayed. This is useful for announcements that should appear a limited number of times rather than on every eligible visit.
-
-For example, a limit of `3` means the tutorial should stop being eligible once its display count reaches three. Set the limit according to your onboarding or feature-announcement policy.
-
-
-
-### Persistence behavior
-
-- Completion records are managed by the SDK through AsyncStorage.
-- `clearTutorialStorage()` is intended for clearing the SDK's persisted tutorial completion data, not unrelated application storage.
-- Replaying a tutorial in the current session may also require refreshing the provider's in-memory state or using the application's existing restart mechanism.
-- Use stable tutorial IDs. When changing onboarding content significantly, plan how existing completion records should be treated.
-- When using `maxDisplayCount`, verify whether resetting a tutorial also resets its display counter in your installed SDK version.
+**Note:** This API tracks presentation counts when a display limit is configured; it is not a general-purpose persisted per-step completion database. With no display limit, the provider's completed-tutorial state is in memory.
 
 ## CTA analytics
 
@@ -378,7 +429,7 @@ For example, a limit of `3` means the tutorial should stop being eligible once i
   screenName={screenName}
   tutorials={tutorials}
   onCTAPress={(event) => {
-    // Integrate with your application's analytics adapter.
+    // analytics is supplied by your application, not by the SDK.
     analytics.track('onboarding_cta_tap', {
       tutorial_id: event.tutorialId,
       screen_name: event.screenName,
@@ -395,74 +446,76 @@ For example, a limit of `3` means the tutorial should stop being eligible once i
 </SmartOnboardingProvider>
 ```
 
-`analytics.track` is an **application-provided example**, not an SDK dependency. `onCTAPress` reports `skip`, `back`, `next`, or `finish`, along with the configured label, tutorial ID, screen, and step. `onComplete` reports completion or skipping. Keep analytics non-blocking and handle failures in the host app.
+`onCTAPress` reports `skip`, `back`, `next`, or `finish`, with the label, tutorial ID, screen, and step. `onComplete` reports completion or skipping. Analytics integration belongs to the host app.
 
 ## API reference
 
 | Export | Purpose |
 |---|---|
 | `SmartOnboardingProvider` | Root-level tutorial orchestration based on `screenName` |
-| `showStep(step)` | Imperatively display a tutorial step; resolves `Promise<boolean>` |
-| `hideTutorial()` | Hide the current native overlay; resolves `Promise<boolean>` |
-| `clearTutorialStorage()`  Clear persisted tutorial completion records |
-| `resetTutorial()`  Reset a specific tutorial; verify the installed declaration for its arguments |
-| `Tutorial` / `TutorialStep` | Typed tutorial and step configuration |
-| `TutorialTarget` / `TargetRect` | Selector and geometry target definitions |
-| `SpotlightStyle` | Spotlight visual properties |
-| `CTAStyle` / `CTATheme` | Per-button and shared CTA customization |
-| `TutorialCTAEvent` | CTA event payload for analytics |
+| `showStep(step)` | Imperatively display a step; returns `Promise<boolean>` |
+| `hideTutorial()` | Hide the native overlay; returns `Promise<boolean>` |
+| `resetTutorial(tutorialId)` | Reset one tutorial's count and in-memory state |
+| `clearTutorialStorage()` | Clear onboarding-owned stored counts and in-memory state |
+| `Tutorial` / `TutorialStep` | Typed tutorial configuration |
+| `TutorialTarget` / `TargetRect` | Selector and geometry targets |
+| `SpotlightStyle` | Spotlight appearance |
+| `CTAStyle` / `CTATheme` | CTA customization |
+| `TutorialCTAEvent` | CTA analytics payload |
+| `OnboardingStorage` | Optional storage adapter interface |
 
 ### Provider props
 
 | Prop | Type | Notes |
 |---|---|---|
 | `screenName` | `string` | Must match a tutorial's `screen` |
-| `tutorials` | `Tutorial[]` | Keep a stable array reference when possible |
+| `tutorials` | `Tutorial[]` | Prefer a stable array reference |
 | `children` | `React.ReactNode` | Application content/navigation |
 | `defaultCTAStyles` | `CTATheme?` | Global CTA style overrides |
-| `onCTAPress` | `(event: TutorialCTAEvent) => void` | Called on CTA interactions |
-| `onComplete` | `(id: string, skipped: boolean) => void` | Called after completion/skip |
-| `onError` | `(error: unknown) => void` | Handle native errors |
-
-Tutorial completion is persisted and  Clearing persistent storage is not necessarily equivalent to resetting the currently mounted provider's in-memory state.
+| `storage` | `OnboardingStorage?` | Optional persistent count storage |
+| `onCTAPress` | `(event: TutorialCTAEvent) => void` | CTA interactions |
+| `onComplete` | `(id: string, skipped: boolean) => void` | Completion or skip |
+| `onError` | `(error: unknown) => void` | Error reporting |
 
 ## Platform notes
 
 - iOS uses a Swift native module and UIKit overlays; Android uses a Kotlin native module and Android Views.
-- The sample has been exercised with React Native 0.86.0 Fabric; test older versions and Paper explicitly before claiming a supported range.
-- No mandatory screen-level onboarding wrappers or refs. Existing identifiers are optional, not generated by the SDK.
-- `nativeID`, visible text, and `accessibilityLabel` resolve against the native view hierarchy; matching behavior and accessibility exposure can differ between platforms.
-- Coordinate targeting depends on geometry. Relative and anchored targets should be tested across device sizes and safe areas.
-- Native selector matching requires the target to exist and have measurable bounds when the overlay is presented.
-- AsyncStorage-backed completion tracking is managed in JavaScript and should be tested across app relaunches and app upgrades.
+- The sample uses React Native 0.86.0 Fabric. Validate Paper and Fabric on the React Native versions you support.
+- No mandatory screen-level onboarding wrappers or scroll refs are required.
+- `nativeID`, visible text, and `accessibilityLabel` resolve against the native view hierarchy; matching behavior can differ between platforms.
+- Selector targeting requires mounted views with measurable bounds. Off-screen mounted targets may be scrolled into view; unmounted virtualized targets cannot be resolved.
+- Coordinate targeting depends on screen geometry and safe areas.
+- Persistent display counts require the optional storage adapter.
 
 ## Troubleshooting
 
-**`TARGET_NOT_FOUND`:** Check the current route, selector value/case, mounted view, accessibility exposure, and layout readiness. Temporarily remove coordinate fallback to isolate selector behavior. On iOS, `nativeID` and `testID` are not interchangeable.
+**`TARGET_NOT_FOUND`:** Check the route, selector value/case, mounted view, accessibility exposure, and layout readiness. Remove coordinate fallback temporarily to isolate selector failures.
 
-**Text selector fails:** Confirm the exact rendered text and locale; check whether multiple views display the same text.
+**`TARGET_NOT_VISIBLE`:** Confirm the target is mounted, inside a supported scroll container, and that sufficient scrolling range exists. For an item at the bottom, check content padding and safe-area insets. An unmounted `FlatList` item cannot be located by selector traversal.
 
-**Coordinates highlight the wrong region:** Verify coordinate space, device dimensions, safe-area insets, orientation, and responsive layout. Prefer a stable selector when available.
+**Spotlight clipped near the bottom:** Ensure the scroll container can scroll far enough to expose the full target and spotlight padding. Add appropriate bottom content padding in the application when the target is the last item.
 
-**Tour appears only after Restart:** The destination native-stack screen may not be laid out when `screenName` changes. Confirm transition/readiness behavior before adding arbitrary timeouts.
+**Text selector fails:** Verify exact rendered text and locale; check for duplicate labels.
 
-**Tutorial does not replay after app relaunch :** This may be expected when its completion record is persisted or its `maxDisplayCount` limit has been reached. Check both before attempting a reset.
+**Coordinates highlight the wrong region:** Check coordinate space, device size, safe-area insets, orientation, and responsive layout.
 
-**Cleared storage but tutorial does not immediately restart :** Persistent storage and the mounted provider's current state may differ. Use the explicit restart flow for an immediate replay.
+**Tour appears only after Restart:** Native-stack transitions may finish after `screenName` changes. Coordinate startup with screen readiness rather than relying solely on arbitrary timeouts.
 
-**TypeScript says `mode` does not exist on `TargetRect`:** The consuming app may be reading stale `.d.ts` output. Rebuild, repack, reinstall, and verify `TutorialStep.target: TutorialTarget` in installed declarations.
+**Tutorial does not replay:** Check `maxDisplayCount`, stored count, and the provider's in-memory completion state. Use `resetTutorial(id)` for an immediate reset of a specific tutorial.
 
-**Native module missing:** Confirm autolinking, pods/Gradle setup, and rebuild the app.
+**TypeScript says `mode` does not exist on `TargetRect`:** Rebuild, repack, reinstall, and verify that the installed declarations expose `TutorialStep.target: TutorialTarget`.
 
-**Repeated analytics:** Ensure the host app does not attach duplicate listeners and review CTA handling across remounts.
+**Native module missing:** Check autolinking, CocoaPods/Gradle setup, and rebuild the app.
+
+**Repeated analytics:** Check for duplicate host listeners or provider remounts.
 
 ## Example application
 
-See `example/SampleApp` for Home/Profile navigation, text/`nativeID`/accessibility-label targets, circular spotlight, CTA callbacks, tutorial restart, and **Clear Tutorial Storage** control. Use scripts provided by its own `package.json`:
+See `example/SampleApp` for Home/Profile navigation, text/`nativeID`/accessibility-label targets, circular spotlights, automatic scrolling to an off-screen CTA, CTA callbacks, tutorial restart, and storage clearing.
 
 ```bash
 cd example/SampleApp
-# install dependencies with the repo's package manager
+# Install dependencies with the repository's package manager.
 # iOS: cd ios && pod install && cd ..
 yarn ios
 # or
@@ -471,10 +524,10 @@ yarn android
 
 ## Contributing and support
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md). For bug reports, include React Native version, architecture, OS/device, selector configuration and sanitized logs.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md). For bug reports, include your React Native version, architecture (Paper/Fabric), OS/device, selector configuration, and sanitized logs.
 
-If the project helps you, support Noob Digital's open-source work.
+If the project helps you, consider supporting Noob Digital's open-source work.
 
 ## License
 
-See [LICENSE](LICENSE) for the repository's license terms. Do not assume a license solely from npm badges if the repository has not yet added the license file.
+See [LICENSE](LICENSE) for the repository's license terms.
