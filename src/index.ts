@@ -38,6 +38,13 @@ export type TutorialTarget =
       }>;
       padding?: number;
       fallback?: TutorialTarget;
+
+      /**
+       * Maximum time to wait for a selector target.
+       * Defaults to 0 ms.
+       * Set to 0 to disable retries.
+       */
+      waitMs?: number;
     };
 
 export interface SpotlightStyle {
@@ -136,7 +143,7 @@ export interface Tutorial {
   id: string;
   screen: string;
   enabled?: boolean;
-  /** Maximum presentations; 0 means unlimited. Omit to preserve existing behaviour. */
+  /** Maximum presentations; 0 means unlimited. */
   maxDisplayCount?: number;
   steps: TutorialStep[];
   ctaStyles?: CTATheme;
@@ -180,6 +187,7 @@ const mergeCTA = (...layers: (CTATheme | undefined)[]): CTATheme => {
 
     for (const layer of layers) {
       if (!layer) continue;
+
       Object.assign(merged, layer.default ?? {}, layer[key] ?? {});
     }
 
@@ -196,20 +204,21 @@ export const hideTutorial = () => native.hide() as Promise<boolean>;
 
 const prefix = "@noobdigital/smart-onboarding/display-count/";
 const indexKey = "@noobdigital/smart-onboarding/tutorial-ids";
+
 const countKey = (id: string) => `${prefix}${id}`;
 
 const validLimit = (value: number | undefined): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 
-// These helpers act on the mounted provider, which owns the in-memory state.
 let activeProvider: {
   reset: (id?: string) => Promise<void>;
   clear: () => Promise<void>;
 } | null = null;
 
-/** Clear one tutorial's count and completion state, then reevaluate the active screen. */
 export async function resetTutorial(tutorialId: string): Promise<void> {
-  if (!tutorialId) throw new Error("tutorialId is required");
+  if (!tutorialId) {
+    throw new Error("tutorialId is required");
+  }
 
   if (!activeProvider) {
     throw new Error("SmartOnboardingProvider is not mounted");
@@ -218,7 +227,6 @@ export async function resetTutorial(tutorialId: string): Promise<void> {
   await activeProvider.reset(tutorialId);
 }
 
-/** Remove only onboarding-owned persisted counts and reset in-memory state. */
 export async function clearTutorialStorage(): Promise<void> {
   if (!activeProvider) {
     throw new Error("SmartOnboardingProvider is not mounted");
@@ -261,12 +269,13 @@ export function SmartOnboardingProvider({
     console.warn("[SmartOnboarding]", error);
   };
 
-  // Serialize storage updates so reset/clear cannot race an in-flight count write.
   const pending = useRef<Promise<void>>(Promise.resolve());
 
   const enqueue = (operation: () => Promise<void>): Promise<void> => {
     const result = pending.current.then(operation);
+
     pending.current = result.catch(() => {});
+
     return result;
   };
 
@@ -274,6 +283,7 @@ export function SmartOnboardingProvider({
     if (!storage) return [];
 
     const raw = await storage.getItem(indexKey);
+
     if (!raw) return [];
 
     const parsed: unknown = JSON.parse(raw);
@@ -375,27 +385,43 @@ export function SmartOnboardingProvider({
     let finished = false;
     let shown = false;
 
+    // True only when the previous spotlight has been
+    // hidden and the next target is still being resolved.
+    let waiting = false;
+
     let backSubscription: ReturnType<
       typeof BackHandler.addEventListener
     > | null = null;
+
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let cancelRetry: (() => void) | null = null;
 
     const removeBackHandler = () => {
       backSubscription?.remove();
       backSubscription = null;
     };
 
-    // Prevent a failed or superseded tutorial from leaving a stale overlay.
+    const clearRetry = () => {
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+
+      cancelRetry?.();
+      cancelRetry = null;
+
+      waiting = false;
+    };
+
     const dismissFailedTutorial = async (error: unknown) => {
-      // A previous effect must never hide a newer tutorial's overlay.
       if (!mounted) return;
 
       finished = true;
       shown = false;
 
+      clearRetry();
       removeBackHandler();
 
-      // Native cancellation is expected when a newer request supersedes this one.
-      // Do not hide the overlay owned by the newer request.
       if (
         error != null &&
         typeof error === "object" &&
@@ -418,13 +444,114 @@ export function SmartOnboardingProvider({
       }
     };
 
+    /**
+     * Retry only when a selector target has not mounted.
+     * Keep the previous spotlight visible until the first
+     * TARGET_NOT_FOUND response.
+     */
+    const showWithRetry = async (
+      payload: TutorialStep & {
+        stepIndex: number;
+        stepCount: number;
+      },
+    ): Promise<boolean> => {
+      const target = payload.target;
+
+      const configuredWait =
+        target.mode === "selector" ? (target.waitMs ?? 0) : 0;
+
+      const waitMs =
+        Number.isFinite(configuredWait) && configuredWait > 0
+          ? Math.min(configuredWait, 60000)
+          : 0;
+
+      const deadline = Date.now() + waitMs;
+
+      let previousHidden = false;
+
+      try {
+        while (mounted && !finished) {
+          try {
+            const success = await native.show(payload);
+
+            if (!mounted || finished) {
+              return false;
+            }
+
+            return success;
+          } catch (error) {
+            if (!mounted || finished) {
+              return false;
+            }
+
+            const nativeError = error as {
+              code?: string;
+              message?: string;
+            };
+
+            const code = nativeError?.code ?? "";
+            const message = nativeError?.message ?? "";
+
+            const targetNotFound =
+              code === "TARGET_NOT_FOUND" ||
+              message.includes("TARGET_NOT_FOUND");
+
+            if (!targetNotFound || waitMs === 0 || Date.now() >= deadline) {
+              throw error;
+            }
+
+            // Hide only after confirming the next target
+            // is missing. This avoids flicker when it exists.
+            if (shown && !previousHidden) {
+              await native.hide();
+
+              if (!mounted || finished) {
+                return false;
+              }
+
+              previousHidden = true;
+
+              // No spotlight is visible during retries.
+              // Android Back must not be blocked.
+              waiting = true;
+            }
+
+            const remaining = deadline - Date.now();
+
+            if (remaining <= 0) {
+              throw error;
+            }
+
+            await new Promise<void>((resolve) => {
+              cancelRetry = resolve;
+
+              retryTimer = setTimeout(
+                () => {
+                  retryTimer = null;
+                  cancelRetry = null;
+                  resolve();
+                },
+                Math.min(250, remaining),
+              );
+            });
+          }
+        }
+
+        return false;
+      } finally {
+        // Covers success, timeout, cancellation, and errors.
+        waiting = false;
+      }
+    };
+
     const render = async () => {
       if (!tutorial || !mounted || finished) return;
 
       const step = tutorial.steps[index];
+
       if (!step) return;
 
-      const success = await native.show({
+      const success = await showWithRetry({
         ...step,
         ctaStyles: mergeCTA(
           defaultCTAStyles,
@@ -444,7 +571,6 @@ export function SmartOnboardingProvider({
       if (!shown) {
         shown = true;
 
-        // Intercept Android hardware Back only while a tutorial is visible.
         if (Platform.OS === "android") {
           backSubscription = BackHandler.addEventListener(
             "hardwareBackPress",
@@ -453,7 +579,13 @@ export function SmartOnboardingProvider({
                 return false;
               }
 
-              // Consume Back during transitions without dispatching twice.
+              // No overlay is visible while waiting.
+              // Allow React Navigation to handle Back.
+              if (waiting) {
+                return false;
+              }
+
+              // Consume Back while a spotlight is active.
               if (!busy) {
                 void handleAction("skip");
               }
@@ -479,7 +611,6 @@ export function SmartOnboardingProvider({
       }
     };
 
-    // Shared handler for native CTA events and Android hardware Back.
     const handleAction = async (action: string) => {
       if (!mounted || busy || !tutorial || finished || !shown) {
         return;
@@ -498,6 +629,7 @@ export function SmartOnboardingProvider({
             : action;
 
         const step = tutorial.steps[index];
+
         if (!step) return;
 
         const theme = mergeCTA(
@@ -543,8 +675,6 @@ export function SmartOnboardingProvider({
           label: label.slice(0, 60),
         };
 
-        // Analytics belongs to the host application.
-        // Never block tutorial navigation.
         try {
           ctaCallback.current?.(event);
         } catch (error) {
@@ -561,9 +691,9 @@ export function SmartOnboardingProvider({
         ) {
           finished = true;
 
+          clearRetry();
           removeBackHandler();
 
-          // Completion must not be lost if native dismissal rejects.
           try {
             await native.hide();
           } catch (error) {
@@ -591,7 +721,6 @@ export function SmartOnboardingProvider({
           await render();
         }
       } catch (error) {
-        // Do not let a stale effect dismiss a newer tutorial.
         if (mounted) {
           await dismissFailedTutorial(error);
         }
@@ -617,7 +746,6 @@ export function SmartOnboardingProvider({
           storage &&
           !counts.current.has(tutorial.id)
         ) {
-          // Wait for pending writes/resets before reading persisted state.
           await pending.current;
 
           if (!mounted) return;
@@ -662,6 +790,7 @@ export function SmartOnboardingProvider({
       mounted = false;
       finished = true;
 
+      clearRetry();
       removeBackHandler();
       subscription.remove();
 

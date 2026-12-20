@@ -2,7 +2,7 @@
 
 **Native Spotlight, Guided Onboarding & Feature Discovery for React Native**
 
-Create interactive spotlights, guided product tours, and feature walkthroughs to help users discover your app. Configure tutorials centrally, highlight existing UI elements without onboarding wrappers, automatically bring mounted off-screen targets into view, and control tutorial frequency with optional persistence and display limits.
+Create interactive spotlights, guided product tours, and feature walkthroughs to help users discover your app. Configure tutorials centrally, highlight existing UI elements without onboarding wrappers, automatically bring mounted off-screen targets into view, optionally wait for asynchronously rendered targets, and control tutorial frequency with optional persistence and display limits.
 
 Built by Noob Digital for reusable onboarding, feature announcements, and guided product tours.
 
@@ -36,8 +36,9 @@ Built by Noob Digital for reusable onboarding, feature announcements, and guided
 - [Installation](#installation)
 - [Quick start](#quick-start)
 - [Screen integration](#screen-integration)
-- [Targeting](#targeting-four-ways-to-find-an-element)
+- [Targeting: four ways to find an element](#targeting-four-ways-to-find-an-element)
 - [Automatic scrolling](#automatic-scrolling)
+- [Waiting for asynchronously rendered targets](#waiting-for-asynchronously-rendered-targets)
 - [Visual customization](#visual-customization)
 - [Tutorial persistence and reset](#tutorial-persistence-and-reset)
 - [CTA analytics](#cta-analytics)
@@ -53,6 +54,7 @@ Built by Noob Digital for reusable onboarding, feature announcements, and guided
 - **Four targeting mechanisms:** Existing `nativeID`, visible text, `accessibilityLabel`, or coordinates (relative rectangles and anchored geometry).
 - **No mandatory wrappers:** Target existing views without adding an `OnboardingTarget` component to each screen.
 - **Automatic scrolling:** Bring mounted off-screen selector targets into view in supported scroll containers before displaying the spotlight.
+- **Optional target waiting:** Use `waitMs` for API-dependent views that mount after a screen opens; existing selectors retain immediate-failure behavior by default.
 - **Native overlays:** UIKit on iOS and Android Views on Android.
 - **Customizable presentation:** Immersive/card layouts, shapes, colors, glow, typography, and CTA themes.
 - **Optional persistence:** Provide a storage adapter, such as AsyncStorage, to retain display counts across launches.
@@ -173,7 +175,7 @@ export default function App() {
 }
 ```
 
-Native-stack navigation may update JavaScript state before the destination native view is laid out. If a selector reports `TARGET_NOT_FOUND` during a transition, coordinate tutorial startup with screen readiness. `onStateChange` alone does not guarantee layout completion.
+Native-stack navigation may update JavaScript state before the destination native view is laid out. If a selector reports `TARGET_NOT_FOUND` during a transition, coordinate tutorial startup with screen readiness or opt into target waiting using `waitMs`. `onStateChange` alone does not guarantee layout completion.
 
 ## Targeting: four ways to find an element
 
@@ -286,7 +288,7 @@ const target = {
 };
 ```
 
-Temporarily remove `fallback` when debugging selector resolution; otherwise a coordinate fallback can conceal a failed selector.
+Temporarily remove `fallback` when debugging selector resolution; otherwise a coordinate fallback can conceal a failed selector. Do not configure a coordinate fallback for an API-dependent selector that must wait for its actual view to mount.
 
 ## Automatic scrolling
 
@@ -322,6 +324,58 @@ const step = {
 - **Virtualized `FlatList` items that have not mounted cannot be discovered by native selector traversal.** Automatic index-based scrolling is not provided.
 - Nested/custom scrolling, clipping, and platform-specific timing should be validated in the consuming app. If a target cannot be made visible, the native module may report `TARGET_NOT_VISIBLE`.
 - Automatic scrolling applies to selector targets, not coordinate-based regions.
+
+## Waiting for asynchronously rendered targets
+
+A selector target may not exist when its tutorial step begins, for example when an Add to Cart button is rendered after a product-details API response. Set `waitMs` on that step's selector target to retry until it mounts.
+
+```tsx
+const productTour: Tutorial = {
+  id: 'product-details-tour',
+  screen: 'ProductDetailsScreen',
+  steps: [
+    {
+      title: 'Save to favourites',
+      description: 'Save this product for later.',
+      target: {
+        mode: 'selector',
+        selectors: [{ type: 'nativeId', value: 'favourite-icon' }],
+      },
+    },
+    {
+      title: 'Add to Cart',
+      description: 'Add this product to your cart.',
+      target: {
+        mode: 'selector',
+        selectors: [{ type: 'nativeId', value: 'add-to-cart-button' }],
+        padding: 10,
+        waitMs: 8000,
+      },
+    },
+  ],
+};
+```
+
+Put `nativeID="add-to-cart-button"` on the **loaded control**, not a skeleton or placeholder. No API, Redux, or loading-state integration is required; the SDK checks the mounted native hierarchy.
+
+| `waitMs` | Behavior |
+|---|---|
+| Omitted | **0 ms**: existing immediate-failure behavior |
+| `0` | Disable retries explicitly |
+| `5000` | Retry missing targets for up to approximately 5 seconds |
+| `8000` | Allow a slower API/UI render up to approximately 8 seconds |
+
+- Only selector targets support `waitMs`; coordinate targets do not wait.
+- Only `TARGET_NOT_FOUND` is retried, at approximately 250 ms intervals. `TARGET_NOT_VISIBLE` and other errors are not retried.
+- When advancing to a missing target, the previous spotlight is hidden after the first failed lookup. The new spotlight appears when the target is mounted and resolved.
+- During this waiting period, Android hardware Back is passed through to the host app instead of being consumed by an invisible tutorial.
+- If the target does not appear before the timeout, the tutorial ends and `onError` receives the failure. The SDK does not automatically skip to another step.
+- Pending retry delays are cancelled when the provider effect is cleaned up, such as after a screen change.
+- The implementation caps positive wait durations at 60,000 ms. The deadline limits retries; an individual native operation may take additional time.
+- **Do not set `fallback` on an API-dependent target if you want it to wait.** Native coordinate fallback may resolve immediately and prevent retries.
+- Waiting does not make an unmounted virtualized `FlatList` item discoverable unless the app renders that item.
+
+Existing tutorials need no changes: leaving `waitMs` unspecified preserves their previous missing-target behavior.
 
 ## Visual customization
 
@@ -458,7 +512,7 @@ const handleClearStorage = async () => {
 | `resetTutorial(tutorialId)` | Reset one tutorial's count and in-memory state |
 | `clearTutorialStorage()` | Clear onboarding-owned stored counts and in-memory state |
 | `Tutorial` / `TutorialStep` | Typed tutorial configuration |
-| `TutorialTarget` / `TargetRect` | Selector and geometry targets |
+| `TutorialTarget` / `TargetRect` | Selector and geometry targets; selector targets optionally accept `waitMs` |
 | `SpotlightStyle` | Spotlight appearance |
 | `CTAStyle` / `CTATheme` | CTA customization |
 | `TutorialCTAEvent` | CTA analytics payload |
@@ -484,14 +538,19 @@ const handleClearStorage = async () => {
 - No mandatory screen-level onboarding wrappers or scroll refs are required.
 - `nativeID`, visible text, and `accessibilityLabel` resolve against the native view hierarchy; matching behavior can differ between platforms.
 - Selector targeting requires mounted views with measurable bounds. Off-screen mounted targets may be scrolled into view; unmounted virtualized targets cannot be resolved.
+- Optional `waitMs` retries missing selector targets without changing the native module APIs.
 - Coordinate targeting depends on screen geometry and safe areas.
 - Persistent display counts require the optional storage adapter.
 
 ## Troubleshooting
 
-**`TARGET_NOT_FOUND`:** Check the route, selector value/case, mounted view, accessibility exposure, and layout readiness. Remove coordinate fallback temporarily to isolate selector failures.
+**`TARGET_NOT_FOUND`:** Check the route, selector value/case, mounted view, accessibility exposure, and layout readiness. Remove coordinate fallback temporarily to isolate selector failures. For delayed API content, set `waitMs` on the selector.
 
-**`TARGET_NOT_VISIBLE`:** Confirm the target is mounted, inside a supported scroll container, and that sufficient scrolling range exists. For an item at the bottom, check content padding and safe-area insets. An unmounted `FlatList` item cannot be located by selector traversal.
+**Waiting doesn't happen:** Verify that `waitMs` is positive, the selector has no coordinate fallback, and the target is mounted only when the real content is ready. Omitted `waitMs` defaults to `0`.
+
+**Waiting times out:** Confirm the API rendered the target with the expected selector value before the configured timeout. The tutorial stops and reports an error rather than silently skipping the step.
+
+**`TARGET_NOT_VISIBLE`:** Confirm the target is mounted, inside a supported scroll container, and that sufficient scrolling range exists. For an item at the bottom, check content padding and safe-area insets. An unmounted `FlatList` item cannot be located by selector traversal. `waitMs` does not retry this error.
 
 **Spotlight clipped near the bottom:** Ensure the scroll container can scroll far enough to expose the full target and spotlight padding. Add appropriate bottom content padding in the application when the target is the last item.
 
@@ -499,11 +558,11 @@ const handleClearStorage = async () => {
 
 **Coordinates highlight the wrong region:** Check coordinate space, device size, safe-area insets, orientation, and responsive layout.
 
-**Tour appears only after Restart:** Native-stack transitions may finish after `screenName` changes. Coordinate startup with screen readiness rather than relying solely on arbitrary timeouts.
+**Tour appears only after Restart:** Native-stack transitions may finish after `screenName` changes. Coordinate startup with screen readiness; `waitMs` can help with short selector-mount delays.
 
 **Tutorial does not replay:** Check `maxDisplayCount`, stored count, and the provider's in-memory completion state. Use `resetTutorial(id)` for an immediate reset of a specific tutorial.
 
-**TypeScript says `mode` does not exist on `TargetRect`:** Rebuild, repack, reinstall, and verify that the installed declarations expose `TutorialStep.target: TutorialTarget`.
+**TypeScript says `mode` or `waitMs` does not exist on the target:** Rebuild, repack, reinstall, and verify that the installed declarations expose `TutorialStep.target: TutorialTarget` and selector `waitMs`.
 
 **Native module missing:** Check autolinking, CocoaPods/Gradle setup, and rebuild the app.
 
