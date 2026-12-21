@@ -100,6 +100,20 @@ private final class TutorialView: UIView {
   transition?.invalidate(); transition = nil
   let from = self.focus
   self.focus = focus
+  // Mirror only the tutorial content. Spotlight and card coordinates remain physical.
+  let rtl = step["isRTL"] as? Bool ?? false
+  let direction: UISemanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
+  semanticContentAttribute = direction
+  card.semanticContentAttribute = direction
+  buttons.semanticContentAttribute = direction
+  title.semanticContentAttribute = direction
+  detail.semanticContentAttribute = direction
+  title.textAlignment = rtl ? .right : .natural
+  detail.textAlignment = rtl ? .right : .natural
+  for button in ctas {
+   button.semanticContentAttribute = direction
+   button.titleLabel?.textAlignment = .center
+  }
   style = step["style"] as? [String: Any] ?? [:]
   position = step["actionPosition"] as? [String: Any] ?? [:]
   immersive = step["presentation"] as? String == "immersive"
@@ -279,18 +293,8 @@ public final class SmartOnboarding: RCTEventEmitter {
    if let scroll = current as? UIScrollView, scroll.isScrollEnabled {
     let before = scroll.contentOffset
     let rect = view.convert(view.bounds, to: scroll)
-
-    let expanded = CGRect(
-      x: rect.minX,
-      y: rect.minY,
-      width: rect.width,
-      height: rect.height + 72
-    )
-
-    scroll.scrollRectToVisible(
-      expanded,
-      animated: false
-    )
+    let expanded = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + 72)
+    scroll.scrollRectToVisible(expanded, animated: false)
     scrolled = scrolled || scroll.contentOffset != before
    }
    parent = current.superview

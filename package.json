@@ -1,6 +1,6 @@
 {
   "name": "@noobdigital/react-native-smart-onboarding",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Native spotlight onboarding and feature discovery for React Native. Create configurable guided tours with automatic scrolling, text, nativeID, accessibility label, and coordinate-based targeting. Supports iOS, Android, and CTA analytics.",
   "main": "lib/commonjs/index",
   "module": "lib/module/index",
@@ -53,7 +53,8 @@
     "analytics",
     "in-app-tutorials",
     "auto-scroll",
-    "scrollview"
+    "scrollview",
+    "isRTL"
   ],
   "repository": {
     "type": "git",

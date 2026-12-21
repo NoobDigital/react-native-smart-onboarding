@@ -10,7 +10,7 @@ import {
 import RootNavigator, { type RootStackParamList } from './src/navigation/RootNavigator';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
-
+const isRTL = false; // Set to true to test Arabic localization and RTL layout
 const CTA_DEFAULTS: CTATheme = {
   default: { fontSize: 15, fontWeight: '600', borderRadius: 12 },
   skip: { label: 'Skip', textColor: '#D1D5DB', backgroundColor: '#00000000' },
@@ -18,7 +18,33 @@ const CTA_DEFAULTS: CTATheme = {
   next: { label: 'Continue', backgroundColor: '#67C9FF', textColor: '#111827' },
   finish: { label: 'Got it', backgroundColor: '#10B981', textColor: '#FFFFFF' },
 };
-
+const CTA_ARABIC: CTATheme = {
+  default: {
+    fontSize: 15,
+    fontWeight: '600',
+    borderRadius: 12,
+  },
+  skip: {
+    label: 'تخطي',
+    textColor: '#D1D5DB',
+    backgroundColor: '#00000000',
+  },
+  back: {
+    label: 'السابق',
+    textColor: '#67C9FF',
+    backgroundColor: '#00000000',
+  },
+  next: {
+    label: 'التالي',
+    backgroundColor: '#67C9FF',
+    textColor: '#111827',
+  },
+  finish: {
+    label: 'تم',
+    backgroundColor: '#10B981',
+    textColor: '#FFFFFF',
+  },
+};
 // Stable reference: in production, these may be loaded from your CMS.
 const TUTORIALS: Tutorial[] = [
   {
@@ -160,7 +186,36 @@ const TUTORIALS: Tutorial[] = [
 
 export default function App() {
   const [screenName, setScreenName] = useState<string>('');
-  const activeTutorials = TUTORIALS;
+  const activeTutorials: Tutorial[] = isRTL
+    ? TUTORIALS.map(tutorial => ({
+      ...tutorial,
+      steps: tutorial.steps.map(step => ({
+        ...step,
+        title: 'مرحباً بك في نوب ديجيتال',
+        description:
+          'اكتشف ميزات التطبيق من خلال دليل تفاعلي سهل الاستخدام.',
+        ctaStyles: {
+          ...step.ctaStyles,
+          skip: {
+            ...step.ctaStyles?.skip,
+            label: 'تخطي',
+          },
+          back: {
+            ...step.ctaStyles?.back,
+            label: 'السابق',
+          },
+          next: {
+            ...step.ctaStyles?.next,
+            label: 'التالي',
+          },
+          finish: {
+            ...step.ctaStyles?.finish,
+            label: 'تم',
+          },
+        },
+      })),
+    }))
+    : TUTORIALS;
 
   const syncRoute = useCallback(() => {
     if (navigationRef.isReady()) {
@@ -210,10 +265,11 @@ export default function App() {
       screenName={screenName}
       tutorials={activeTutorials}
       storage={AsyncStorage}
-      defaultCTAStyles={CTA_DEFAULTS}
+      defaultCTAStyles={isRTL ? CTA_ARABIC : CTA_DEFAULTS}
       onCTAPress={handleCTAPress}
       onComplete={handleTutorialComplete}
       onError={handleTutorialError}
+      isRTL={isRTL}
     >
       <NavigationContainer ref={navigationRef} onReady={syncRoute} onStateChange={syncRoute}>
         <RootNavigator restartTutorial={restartTutorial} />

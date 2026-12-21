@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-21
+
+### Added
+
+- Optional `isRTL` boolean on `SmartOnboardingProvider` for explicit right-to-left tutorial presentation; defaults to `false` to preserve existing LTR behavior.
+- Optional `TutorialStep.isRTL` override for steps that need a different direction from the provider. Imperative `showStep(step)` also accepts the flag.
+- Native RTL-aware title/description alignment and CTA row direction on iOS and Android, allowing apps to supply Arabic or other localized tutorial content and button labels through existing configuration.
+
+### Fixed
+
+- Android card positioning in RTL-locale applications by keeping overlay geometry LTR and using physical left/top gravity for the positioned card.
+- Android mixed-direction paragraph handling with first-strong text direction and the configured RTL flag as fallback.
+- iOS LTR text alignment retains UIKit's natural alignment instead of forcing left alignment.
+
+### Notes
+
+- RTL is opt-in. Apps can pass `isRTL={I18nManager.isRTL}` or their own language-direction state. The SDK does not translate content or automatically detect language.
+- Spotlight coordinates, anchor `left`/`right`, and `actionPosition.horizontal` remain physical and are **not** mirrored.
+- Existing selector resolution, automatic scrolling, `waitMs` retries, CTA callbacks, and persistence APIs are unchanged.
+- On Android, the host application should enable `android:supportsRtl="true"` when supporting RTL layouts.
+- Rebuild the native application after upgrading and validate Arabic RTL and English LTR on both platforms before production rollout.
+
 ## [0.4.0] - 2026-12-20
 
 ### Added
@@ -86,6 +108,7 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - `onCTAPress` events for skip, back, next, and finish, and `onComplete` for completed/skipped tours.
 - SampleApp demonstrations for Home/Profile navigation, targeting, and tutorial restart.
 
+[0.5.0]: https://github.com/NoobDigital/react-native-smart-onboarding/releases/tag/v0.5.0
 [0.4.0]: https://github.com/NoobDigital/react-native-smart-onboarding/releases/tag/v0.4.0
 [0.3.1]: https://github.com/NoobDigital/react-native-smart-onboarding/releases/tag/v0.3.1
 [0.3.0]: https://github.com/NoobDigital/react-native-smart-onboarding/releases/tag/v0.3.0

@@ -103,6 +103,8 @@ export interface TutorialStep {
   title: string;
   description: string;
   target: TutorialTarget;
+  /** Optional step override for the provider's RTL direction. Defaults to LTR. */
+  isRTL?: boolean;
   style?: SpotlightStyle;
   presentation?: "card" | "immersive";
   contentPosition?: {
@@ -172,6 +174,8 @@ export interface ProviderProps {
   screenName: string;
   tutorials: Tutorial[];
   children: React.ReactNode;
+  /** Controls tutorial content direction; defaults to false (LTR). */
+  isRTL?: boolean;
   defaultCTAStyles?: CTATheme;
   storage?: OnboardingStorage;
   onComplete?: (id: string, skipped: boolean) => void;
@@ -244,6 +248,7 @@ export function SmartOnboardingProvider({
   onError,
   defaultCTAStyles,
   storage,
+  isRTL = false,
 }: ProviderProps) {
   const done = useRef(new Set<string>());
   const counts = useRef(new Map<string, number>());
@@ -553,6 +558,7 @@ export function SmartOnboardingProvider({
 
       const success = await showWithRetry({
         ...step,
+        isRTL: step.isRTL ?? isRTL,
         ctaStyles: mergeCTA(
           defaultCTAStyles,
           tutorial.ctaStyles,
@@ -796,7 +802,7 @@ export function SmartOnboardingProvider({
 
       void native.hide();
     };
-  }, [screenName, tutorials, defaultCTAStyles, storage, revision]);
+  }, [screenName, tutorials, defaultCTAStyles, storage, revision, isRTL]);
 
   return React.createElement(React.Fragment, null, children);
 }

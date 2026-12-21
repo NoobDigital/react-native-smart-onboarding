@@ -2,7 +2,7 @@
 
 **Native Spotlight, Guided Onboarding & Feature Discovery for React Native**
 
-Create interactive spotlights, guided product tours, and feature walkthroughs to help users discover your app. Configure tutorials centrally, highlight existing UI elements without onboarding wrappers, automatically bring mounted off-screen targets into view, optionally wait for asynchronously rendered targets, and control tutorial frequency with optional persistence and display limits.
+Create interactive spotlights, guided product tours, and feature walkthroughs. Configure tutorials centrally, highlight existing UI without onboarding wrappers, automatically scroll mounted off-screen targets into view, optionally wait for asynchronously rendered targets, control display frequency with optional persistence, and present tutorial content in right-to-left (RTL) layouts.
 
 Built by Noob Digital for reusable onboarding, feature announcements, and guided product tours.
 
@@ -17,7 +17,7 @@ Built by Noob Digital for reusable onboarding, feature announcements, and guided
   &nbsp;
   <img src="docs/screenshots/ios-profile-highlight.png" width="180" alt="iOS profile spotlight" />
   &nbsp;
-  <img src="docs/screenshots/ios-auto-scroll-spotlight.png" width="180" alt="iOS automatic scrolling spotlight" />
+  <img src="docs/screenshots/ios-isRTL.png" width="180" alt="iOS automatic scrolling spotlight" />
 </p>
 
 ### Android Preview
@@ -32,21 +32,22 @@ Built by Noob Digital for reusable onboarding, feature announcements, and guided
 
 ## Contents
 
-- [Why Smart Onboarding](#why-smart-onboarding)
-- [Installation](#installation)
-- [Quick start](#quick-start)
-- [Screen integration](#screen-integration)
-- [Targeting: four ways to find an element](#targeting-four-ways-to-find-an-element)
-- [Automatic scrolling](#automatic-scrolling)
-- [Waiting for asynchronously rendered targets](#waiting-for-asynchronously-rendered-targets)
-- [Visual customization](#visual-customization)
-- [Tutorial persistence and reset](#tutorial-persistence-and-reset)
-- [CTA analytics](#cta-analytics)
-- [API reference](#api-reference)
-- [Platform notes](#platform-notes)
-- [Troubleshooting](#troubleshooting)
-- [Example application](#example-application)
-- [Contributing and support](#contributing-and-support)
+- Why Smart Onboarding
+- Installation
+- Quick start
+- Screen integration
+- Targeting: four ways to find an element
+- Automatic scrolling
+- Waiting for asynchronously rendered targets
+- Right-to-left (RTL) and Arabic content
+- Visual customization
+- Tutorial persistence and reset
+- CTA analytics
+- API reference
+- Platform notes
+- Troubleshooting
+- Example application
+- Contributing and support
 
 ## Why Smart Onboarding
 
@@ -55,6 +56,7 @@ Built by Noob Digital for reusable onboarding, feature announcements, and guided
 - **No mandatory wrappers:** Target existing views without adding an `OnboardingTarget` component to each screen.
 - **Automatic scrolling:** Bring mounted off-screen selector targets into view in supported scroll containers before displaying the spotlight.
 - **Optional target waiting:** Use `waitMs` for API-dependent views that mount after a screen opens; existing selectors retain immediate-failure behavior by default.
+- **RTL presentation (v0.5.0):** Opt into RTL text alignment and CTA layout through `isRTL`, with an optional per-step override. Arabic strings are supplied by your app.
 - **Native overlays:** UIKit on iOS and Android Views on Android.
 - **Customizable presentation:** Immersive/card layouts, shapes, colors, glow, typography, and CTA themes.
 - **Optional persistence:** Provide a storage adapter, such as AsyncStorage, to retain display counts across launches.
@@ -106,10 +108,7 @@ const tutorials: Tutorial[] = [
           mode: 'selector',
           selectors: [{ type: 'text', value: 'Welcome to Noob Digital' }],
           padding: 8,
-          fallback: {
-            mode: 'relative',
-            x: 0.05, y: 0.18, width: 0.9, height: 0.12,
-          },
+          fallback: { mode: 'relative', x: 0.05, y: 0.18, width: 0.9, height: 0.12 },
         },
         presentation: 'immersive',
         style: { shape: 'roundedRectangle', borderColor: '#67C9FF' },
@@ -163,11 +162,7 @@ export default function App() {
 
   return (
     <SmartOnboardingProvider screenName={screenName} tutorials={tutorials}>
-      <NavigationContainer
-        ref={navigationRef}
-        onReady={syncRoute}
-        onStateChange={syncRoute}
-      >
+      <NavigationContainer ref={navigationRef} onReady={syncRoute} onStateChange={syncRoute}>
         <RootNavigator />
       </NavigationContainer>
     </SmartOnboardingProvider>
@@ -225,11 +220,7 @@ The configured value must match rendered content. Test localized and duplicate l
 ### 3. Target by `accessibilityLabel`
 
 ```tsx
-<TouchableOpacity
-  accessible
-  accessibilityLabel="Account Settings"
-  onPress={openSettings}
->
+<TouchableOpacity accessible accessibilityLabel="Account Settings" onPress={openSettings}>
   <SettingsIcon />
 </TouchableOpacity>
 ```
@@ -281,10 +272,7 @@ const target = {
     { type: 'text' as const, value: 'Account Settings' },
   ],
   padding: 10,
-  fallback: {
-    mode: 'relative' as const,
-    x: 0.05, y: 0.4, width: 0.9, height: 0.1,
-  },
+  fallback: { mode: 'relative' as const, x: 0.05, y: 0.4, width: 0.9, height: 0.1 },
 };
 ```
 
@@ -337,10 +325,7 @@ const productTour: Tutorial = {
     {
       title: 'Save to favourites',
       description: 'Save this product for later.',
-      target: {
-        mode: 'selector',
-        selectors: [{ type: 'nativeId', value: 'favourite-icon' }],
-      },
+      target: { mode: 'selector', selectors: [{ type: 'nativeId', value: 'favourite-icon' }] },
     },
     {
       title: 'Add to Cart',
@@ -376,6 +361,74 @@ Put `nativeID="add-to-cart-button"` on the **loaded control**, not a skeleton or
 - Waiting does not make an unmounted virtualized `FlatList` item discoverable unless the app renders that item.
 
 Existing tutorials need no changes: leaving `waitMs` unspecified preserves their previous missing-target behavior.
+
+## Right-to-left (RTL) and Arabic content (v0.5.0)
+
+Smart Onboarding accepts Arabic and other Unicode text in tutorial titles, descriptions, and CTA labels. **The SDK does not translate content or detect language.** The consuming app supplies localized strings and explicitly opts into RTL presentation.
+
+### Enable RTL at the provider
+
+```tsx
+import { I18nManager } from 'react-native';
+
+<SmartOnboardingProvider
+  screenName={screenName}
+  tutorials={localizedTutorials}
+  isRTL={I18nManager.isRTL}
+>
+  {children}
+</SmartOnboardingProvider>
+```
+
+`isRTL` is optional and **defaults to `false` (LTR)** for backward compatibility. If your app manages direction separately from `I18nManager`, pass its own boolean instead. The flag affects the native tutorial presentation, not the host application's layout direction.
+
+### Supply Arabic strings and CTA labels
+
+```ts
+const arabicTour: Tutorial = {
+  id: 'home-ar-tour',
+  screen: 'HomeScreen',
+  steps: [{
+    title: 'مرحباً بك',
+    description: 'اكتشف ميزات التطبيق.',
+    target: {
+      mode: 'selector',
+      selectors: [{ type: 'nativeId', value: 'home-feature' }],
+    },
+    ctaStyles: {
+      skip: { label: 'تخطي' },
+      back: { label: 'السابق' },
+      next: { label: 'التالي' },
+      finish: { label: 'تم' },
+    },
+  }],
+};
+```
+
+The built-in fallback CTA labels remain English (`Skip`, `Back`, `Next`, `Done`), so localize labels in `defaultCTAStyles`, tutorial `ctaStyles`, or step `ctaStyles` as needed. More-specific CTA labels override shared defaults.
+
+### Override direction for an individual step
+
+```ts
+const step: TutorialStep = {
+  title: 'English-only walkthrough',
+  description: 'This step uses LTR inside an RTL tour.',
+  isRTL: false,
+  target: { mode: 'anchor', horizontal: 'right', vertical: 'top', width: 48, height: 48 },
+};
+```
+
+`step.isRTL` takes precedence over the provider's `isRTL`. `showStep(step)` can also receive `isRTL` directly; if omitted, the native step uses LTR.
+
+### What RTL changes and what it does not
+
+- RTL changes native title/description alignment and CTA row direction on Android and iOS. Mixed-language rendering follows platform text behavior.
+- **Spotlight target coordinates and card placement remain physical.** `left` still means screen-left and `right` still means screen-right; neither anchor positions nor `actionPosition.horizontal` are automatically mirrored.
+- Selector targeting (`nativeId`, `accessibilityLabel`, `text`) continues to resolve actual native views. For text selectors, the value must match the rendered localized text exactly. Prefer stable `nativeID` for localized screens.
+- RTL does not change scrolling, retry timing, storage, or callback semantics.
+- On Android, ensure the consuming application's manifest enables RTL (`android:supportsRtl="true"`) when the application uses RTL layouts. The SDK does not modify your manifest.
+- If `isRTL` changes while a provider is mounted, its tutorial effect restarts; avoid changing it mid-tour unless a restart is acceptable.
+- Validate on actual Arabic-locale Android and iOS devices, not only with `isRTL={true}` on an English-locale device. Test `actionPosition.horizontal` at `left`, `center`, and `right`, mixed English/Arabic text, and CTA navigation.
 
 ## Visual customization
 
@@ -417,11 +470,7 @@ The provider supports an optional `storage` adapter. Supply AsyncStorage to pers
 ```tsx
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-<SmartOnboardingProvider
-  screenName={screenName}
-  tutorials={tutorials}
-  storage={AsyncStorage}
->
+<SmartOnboardingProvider screenName={screenName} tutorials={tutorials} storage={AsyncStorage}>
   {children}
 </SmartOnboardingProvider>
 ```
@@ -507,14 +556,14 @@ const handleClearStorage = async () => {
 | Export | Purpose |
 |---|---|
 | `SmartOnboardingProvider` | Root-level tutorial orchestration based on `screenName` |
-| `showStep(step)` | Imperatively display a step; returns `Promise<boolean>` |
+| `showStep(step)` | Imperatively display a step; returns `Promise<boolean>`; optional `step.isRTL` |
 | `hideTutorial()` | Hide the native overlay; returns `Promise<boolean>` |
 | `resetTutorial(tutorialId)` | Reset one tutorial's count and in-memory state |
 | `clearTutorialStorage()` | Clear onboarding-owned stored counts and in-memory state |
-| `Tutorial` / `TutorialStep` | Typed tutorial configuration |
+| `Tutorial` / `TutorialStep` | Typed tutorial configuration; `TutorialStep.isRTL?: boolean` |
 | `TutorialTarget` / `TargetRect` | Selector and geometry targets; selector targets optionally accept `waitMs` |
 | `SpotlightStyle` | Spotlight appearance |
-| `CTAStyle` / `CTATheme` | CTA customization |
+| `CTAStyle` / `CTATheme` | CTA customization and localized labels |
 | `TutorialCTAEvent` | CTA analytics payload |
 | `OnboardingStorage` | Optional storage adapter interface |
 
@@ -525,6 +574,7 @@ const handleClearStorage = async () => {
 | `screenName` | `string` | Must match a tutorial's `screen` |
 | `tutorials` | `Tutorial[]` | Prefer a stable array reference |
 | `children` | `React.ReactNode` | Application content/navigation |
+| `isRTL` | `boolean?` | Optional RTL tutorial presentation; defaults to `false`; can be overridden by `step.isRTL` |
 | `defaultCTAStyles` | `CTATheme?` | Global CTA style overrides |
 | `storage` | `OnboardingStorage?` | Optional persistent count storage |
 | `onCTAPress` | `(event: TutorialCTAEvent) => void` | CTA interactions |
@@ -539,7 +589,8 @@ const handleClearStorage = async () => {
 - `nativeID`, visible text, and `accessibilityLabel` resolve against the native view hierarchy; matching behavior can differ between platforms.
 - Selector targeting requires mounted views with measurable bounds. Off-screen mounted targets may be scrolled into view; unmounted virtualized targets cannot be resolved.
 - Optional `waitMs` retries missing selector targets without changing the native module APIs.
-- Coordinate targeting depends on screen geometry and safe areas.
+- Coordinate targeting depends on screen geometry and safe areas. RTL does not mirror physical coordinates.
+- RTL presentation is explicit through `isRTL`; localized strings and Android host-app RTL configuration are the consuming application's responsibility.
 - Persistent display counts require the optional storage adapter.
 
 ## Troubleshooting
@@ -554,15 +605,21 @@ const handleClearStorage = async () => {
 
 **Spotlight clipped near the bottom:** Ensure the scroll container can scroll far enough to expose the full target and spotlight padding. Add appropriate bottom content padding in the application when the target is the last item.
 
-**Text selector fails:** Verify exact rendered text and locale; check for duplicate labels.
+**Text selector fails:** Verify exact rendered text and locale; check for duplicate labels. Arabic tutorial copy does not automatically translate the target view's text.
 
-**Coordinates highlight the wrong region:** Check coordinate space, device size, safe-area insets, orientation, and responsive layout.
+**RTL not applied:** Pass `isRTL={true}` or `isRTL={I18nManager.isRTL}` to the provider. The default is `false`; merely passing Arabic strings does not enable RTL layout.
+
+**Arabic CTA labels still show English:** Configure translated `skip`, `back`, `next`, and `finish` labels. Check step-level `ctaStyles` because they override provider defaults.
+
+**RTL card appears at the wrong edge:** `actionPosition.horizontal` uses physical `left`/`center`/`right`; it does not mirror automatically. Rebuild native code after upgrading and test on an Arabic-locale device.
+
+**Coordinates highlight the wrong region:** Check coordinate space, device size, safe-area insets, orientation, and responsive layout. `isRTL` does not mirror coordinates.
 
 **Tour appears only after Restart:** Native-stack transitions may finish after `screenName` changes. Coordinate startup with screen readiness; `waitMs` can help with short selector-mount delays.
 
 **Tutorial does not replay:** Check `maxDisplayCount`, stored count, and the provider's in-memory completion state. Use `resetTutorial(id)` for an immediate reset of a specific tutorial.
 
-**TypeScript says `mode` or `waitMs` does not exist on the target:** Rebuild, repack, reinstall, and verify that the installed declarations expose `TutorialStep.target: TutorialTarget` and selector `waitMs`.
+**TypeScript says `mode`, `waitMs`, or `isRTL` does not exist:** Rebuild, repack, reinstall, and verify that the installed declarations expose the v0.5.0 types.
 
 **Native module missing:** Check autolinking, CocoaPods/Gradle setup, and rebuild the app.
 
@@ -570,7 +627,7 @@ const handleClearStorage = async () => {
 
 ## Example application
 
-See `example/SampleApp` for Home/Profile navigation, text/`nativeID`/accessibility-label targets, circular spotlights, automatic scrolling to an off-screen CTA, CTA callbacks, tutorial restart, and storage clearing.
+See `example/SampleApp` for Home/Profile navigation, text/`nativeID`/accessibility-label targets, circular spotlights, automatic scrolling to an off-screen CTA, CTA callbacks, tutorial restart, and storage clearing. To test v0.5.0 RTL, pass `isRTL={true}` and Arabic tutorial/CTA strings; retain selector values matching the actual screen UI.
 
 ```bash
 cd example/SampleApp
@@ -583,10 +640,10 @@ yarn android
 
 ## Contributing and support
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md). For bug reports, include your React Native version, architecture (Paper/Fabric), OS/device, selector configuration, and sanitized logs.
+See CONTRIBUTING.md and CHANGELOG.md. For bug reports, include your React Native version, architecture (Paper/Fabric), OS/device, selector configuration, RTL setting, and sanitized logs.
 
 If the project helps you, consider supporting Noob Digital's open-source work.
 
 ## License
 
-See [LICENSE](LICENSE) for the repository's license terms.
+See LICENSE for the repository's license terms.

@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -90,6 +91,7 @@ private class TutorialLayer(activity: Activity, val callback: (String) -> Unit) 
   }
  }
  init {
+  layoutDirection = View.LAYOUT_DIRECTION_LTR
   isClickable = true
   addView(mask, LayoutParams(-1, -1))
   card.addView(title); card.addView(detail)
@@ -98,7 +100,7 @@ private class TutorialLayer(activity: Activity, val callback: (String) -> Unit) 
    buttons.add(button); row.addView(button, LinearLayout.LayoutParams(0, -2, 1f))
   }
   card.addView(row)
-  addView(card, LayoutParams(-2, -2))
+  addView(card, LayoutParams(-2, -2, Gravity.TOP or Gravity.LEFT))
   addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> positionCard() }
  }
  private fun safeArea(): RectF {
@@ -128,6 +130,16 @@ private class TutorialLayer(activity: Activity, val callback: (String) -> Unit) 
  }
  fun update(step: ReadableMap, rectangle: RectF) {
   focus.set(rectangle)
+  // Only tutorial content is mirrored; target coordinates stay physical.
+  val rtl = step.flag("isRTL", false)
+  val direction = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+  val textDirection = if (rtl) View.TEXT_DIRECTION_FIRST_STRONG_RTL else View.TEXT_DIRECTION_FIRST_STRONG_LTR
+  card.layoutDirection = direction
+  row.layoutDirection = direction
+  title.layoutDirection = direction; detail.layoutDirection = direction
+  title.textDirection = textDirection; detail.textDirection = textDirection
+  title.gravity = Gravity.START; detail.gravity = Gravity.START
+  buttons.forEach { it.layoutDirection = direction; it.textDirection = textDirection }
   style = step.map("style"); position = step.map("actionPosition")
   title.text = step.str("title"); detail.text = step.str("description")
   title.textSize = style.num("titleFontSize", 20.0, 10.0, 40.0)
@@ -286,13 +298,7 @@ class SmartOnboardingModule(private val context: ReactApplicationContext) : Reac
   }
   if (!scrollable) return false
   val margin = (72 * context.resources.displayMetrics.density).toInt()
-
-  val rect = Rect(
-    0,
-    0,
-    view.width,
-    view.height + margin
-  )
+  val rect = Rect(0, 0, view.width, view.height + margin)
   return view.requestRectangleOnScreen(rect, true)
  }
  private fun display(step: ReadableMap, target: ReadableMap, root: ViewGroup, activity: Activity, promise: Promise) {
@@ -312,7 +318,6 @@ class SmartOnboardingModule(private val context: ReactApplicationContext) : Reac
     val target = step.map("target") ?: throw IllegalArgumentException("Missing target")
     val view = selectorView(target, root)
     if (view != null && !visible(view, root) && scrollIntoView(view)) {
-     // Wait for the native scroll/layout pass, then verify the final target position.
      root.post {
       if (token != generation) { promise.reject("CANCELLED", "Tutorial request cancelled"); return@post }
       try {
