@@ -95,7 +95,7 @@ Smart Onboarding moves that work into one configurable, native layer. A tutorial
 | **Any screen** | Tutorials are matched by screen name, so every screen in your navigator can have its own tour, and one tutorial definition can be reused across screens |
 | **Any UI element** | Anything mounted in the native view hierarchy can be targeted in place, and any region of the screen can be targeted by coordinates. No wrapper components and no per-element registration |
 | **Dynamic content** | Automatic scrolling brings off-screen mounted targets into view. `waitMs` waits for views that render after an API response |
-| **Backend-driven tours** | Tutorials are plain, serializable objects: copy, targets, order, styling, CTA labels, display limits, and an enable flag can all come from your configuration service. See [Backend-driven tutorials](#backend-driven-tutorials) |
+| **Backend-driven tours** | Tutorials are plain, serializable objects: copy, targets, order, styling, CTA labels, display limits, and an enable flag can all come from your configuration service. See Backend-driven tutorials |
 | **Persistence and frequency control** | `maxDisplayCount` with a pluggable storage adapter (AsyncStorage or your own), plus `resetTutorial` and `clearTutorialStorage` |
 | **RTL and Arabic** | `isRTL` provider flag with a per-step override, Arabic and other Unicode content, and localized CTA labels at provider, tutorial, or step level |
 | **Analytics** | Vendor-neutral `onCTAPress` and `onComplete` callbacks (action, label, tutorial, screen, step), plus `onError`. No built-in telemetry |
@@ -105,39 +105,43 @@ Smart Onboarding moves that work into one configurable, native layer. A tutorial
 
 ### Detailed comparison with existing libraries
 
-The table compares Smart Onboarding with two widely used JavaScript tour libraries, based on their public documentation. "Not documented" means the capability is not described in that documentation. It does not mean the capability cannot be built in application code.
+The comparison highlights common approaches used by other React Native onboarding solutions, rather than evaluating any particular package. Features vary across libraries, and some capabilities may be available through custom application code.
 
-| Capability | `react-native-copilot` | `react-native-spotlight-tour` | **Smart Onboarding** |
-|---|---|---|---|
-| **How targets are registered** | Wrap each element in `CopilotStep`, and in `walkthroughable` for built-in components, with `name` and `order` | Wrap each element in `AttachStep` with a matching `index` | Target existing views in place. No wrappers |
-| **Ways to locate a target** | The wrapped component | The wrapped component | `nativeID`, visible text, `accessibilityLabel`, relative coordinates, anchored coordinates |
-| **Targeting an element you cannot or do not want to modify** | Requires wrapping it in code | Requires wrapping it in code | Text selectors and coordinates need no change to the element |
-| **Where the tour is defined** | Step text and order sit on each wrapper in each screen | A steps array in one place, matched to wrappers by index | One central configuration at the app root, keyed by screen name |
-| **Backend-driven tours** | Not documented. Targets are registered in code | Step content can be data, but every target must already be wrapped in shipped code | The whole definition is data: targets, copy, order, styling, CTA labels, limits, enable flag |
-| **Starting a tour** | The app calls `start()` | The app calls `start()` | Starts automatically when the screen name matches |
-| **Scrolling to off-screen targets** | Pass a scroll view reference to `start()` | Not documented | Automatic for mounted selector targets. No references |
-| **Content that loads late** | All wrapped components must be mounted before the tour starts | Not documented | `waitMs` retries until the target mounts, with a bounded timeout |
-| **Display frequency and persistence** | Not documented | Not documented | `maxDisplayCount`, storage adapter, `resetTutorial`, `clearTutorialStorage` |
-| **RTL layout** | Not documented. Button labels can be localized through a `labels` prop | Not documented. Button text can be set on `TourBox` | `isRTL` with per-step override, plus localized CTA labels |
-| **Analytics hooks** | Event emitter for `start`, `stop`, and `stepChange` | `start`, `next`, `previous`, and `stop` controls through the tour context | `onCTAPress` (skip, back, next, finish, with label and step), `onComplete`, `onError` |
-| **Tooltip and card customization** | Custom tooltip and step-number React components, arrow and backdrop colors | Custom React content per step through `render`, Floating UI placement, motion options | Native card configured through style: shape, colors, glow, typography, per-button CTA styling, placement |
-| **Rendering** | JavaScript overlay. Smooth SVG mask needs `react-native-svg`, otherwise a view overlay is used | JavaScript overlay. Requires `react-native-svg` | Native overlays. No third-party runtime dependencies |
-| **Failure handling** | Not documented | Not documented | Overlay dismissed, `onError` called, no stale spotlight |
-| **Platforms** | iOS and Android, including Expo | iOS, Android, and web | iOS and Android native builds. Not Expo Go |
+| Capability | **Other Libraries** | **Smart Onboarding** |
+|---|---|---|
+| **How targets are registered** | Some approaches require wrappers or explicit registration | Target existing mounted views in place; no onboarding wrappers |
+| **Ways to locate a target** | Often use wrapped components or registered references | `nativeID`, visible text, `accessibilityLabel`, relative coordinates, anchored coordinates |
+| **Targeting an element you cannot or do not want to modify** | Wrapper-based approaches require component changes | Text selectors and coordinates need no change to the element |
+| **Where the tour is defined** | Can be distributed across screens or tied to registered components | One central configuration at the app root, keyed by screen name |
+| **Backend-driven tours** | Support depends on the library and its target-registration model | The whole definition is data: targets, copy, order, styling, CTA labels, limits, enable flag |
+| **Starting a tour** | Often initiated explicitly through application code | Starts automatically when the screen name matches |
+| **Scrolling to off-screen targets** | May require scroll references or custom handling | Automatic for mounted selector targets; no references |
+| **Content that loads late** | May require custom timing or readiness handling | `waitMs` retries until the target mounts, with a bounded timeout |
+| **Display frequency and persistence** | Support varies; may require app-managed storage | `maxDisplayCount`, storage adapter, `resetTutorial`, `clearTutorialStorage` |
+| **RTL layout** | Depends on the library and app localization | `isRTL` with per-step override, plus localized CTA labels |
+| **Analytics hooks** | Event and callback APIs vary | `onCTAPress` (skip, back, next, finish, with label and step), `onComplete`, `onError` |
+| **Tooltip and card customization** | Some offer custom React tooltips or floating layouts | Native card configured through style: shape, colors, glow, typography, per-button CTA styling, placement |
+| **Rendering** | Many use JavaScript overlays; dependencies vary | Native overlays; no third-party runtime dependencies |
+| **Failure handling** | Behavior varies by implementation | Overlay dismissed, `onError` called, no stale spotlight |
+| **Platforms** | Some support web or Expo Go | iOS and Android native builds; not Expo Go |
 
 ### The same step in both approaches
 
-A wrapper-based library ties the step to the component:
+A wrapper-based approach may tie the step directly to the component. This is **illustrative pseudocode**, not the API of any particular library:
 
 ```tsx
-const CopilotText = walkthroughable(Text);
-
-<CopilotStep text="Add this product to your cart." order={2} name="addToCart">
-  <CopilotText>Add to Cart</CopilotText>
-</CopilotStep>
+<OnboardingTarget stepId="addToCart" order={2} description="Add this product to your cart.">
+  <Text>Add to Cart</Text>
+</OnboardingTarget>
 ```
 
-Smart Onboarding leaves the component alone and describes the step as data:
+Smart Onboarding leaves the component alone:
+
+```tsx
+<Text>Add to Cart</Text>
+```
+
+And describes the step as data:
 
 ```ts
 {
@@ -150,7 +154,7 @@ Smart Onboarding leaves the component alone and describes the step as data:
 }
 ```
 
-### When another library may fit better
+### When Smart Onboarding may not be the right fit
 
 - You need **Expo Go or web** support. Smart Onboarding supports iOS and Android native builds only.
 - You need **fully custom React components inside the tour card**, with tooltip arrows and floating positioning. The card here is native, with a fixed layout for title, description, buttons, and (on iOS) an image.
@@ -278,7 +282,7 @@ export default function App() {
 }
 ```
 
-Native-stack navigation can update JavaScript state before the destination native view is laid out. If a selector reports `TARGET_NOT_FOUND` during a transition, coordinate startup with screen readiness or opt into target waiting with [`waitMs`](#waiting-for-asynchronously-rendered-targets). `onStateChange` alone does not guarantee layout completion.
+Native-stack navigation can update JavaScript state before the destination native view is laid out. If a selector reports `TARGET_NOT_FOUND` during a transition, coordinate startup with screen readiness or opt into target waiting with `waitMs`. `onStateChange` alone does not guarantee layout completion.
 
 ## Targeting: four ways to find an element
 
@@ -709,7 +713,7 @@ export function OnboardingRoot({ screenName, children }: {
 
 - Keep the `tutorials` array in state (or memoized) so its identity stays stable between renders. A new array on every render restarts the tutorial.
 - Text selectors and coordinates can be changed entirely from the backend. `nativeID` and `accessibilityLabel` selectors need those attributes to exist in the shipped app, so agree on stable identifiers for the elements you expect to target.
-- Treat remote configuration as untrusted input. Validate it before use, as described in [Security and privacy](#security-and-privacy).
+- Treat remote configuration as untrusted input. Validate it before use, as described in Security and privacy.
 
 ## CTA analytics
 
@@ -754,9 +758,9 @@ Errors reach `onError`. The native module uses these codes:
 | `TARGET_NOT_VISIBLE` | A selector matched, but the target could not be made fully visible | No |
 | `CANCELLED` | The request was superseded by a newer one. Handled internally and not reported | No |
 | `NO_WINDOW` | iOS: no active application window | No |
-| `SHOW_FAILED` | Android wrapper code. The specific reason, such as `TARGET_NOT_FOUND`, is in the error message | By message |
+| `SHOW_FAILED` | Android: other native display failures | No |
 
-On Android, check the message text as well as the code when classifying failures.
+On Android v0.5.1 and later, target errors retain their specific native codes rather than being wrapped as `SHOW_FAILED`.
 
 ## Production checklist
 
@@ -869,7 +873,7 @@ On Android, check the message text as well as the code when classifying failures
 
 **Coordinates highlight the wrong region:** check the coordinate space, device size, safe-area insets, orientation, and responsive layout. Coordinates are not mirrored for RTL.
 
-**Style property has no effect:** see [supported style properties](#supported-style-properties). Some properties in the types are not applied by the native renderers, and some differ by platform.
+**Style property has no effect:** see supported style properties. Some properties in the types are not applied by the native renderers, and some differ by platform.
 
 **Tour appears only after Restart:** native-stack transitions can finish after `screenName` changes. Coordinate startup with screen readiness; `waitMs` helps with short mount delays.
 
