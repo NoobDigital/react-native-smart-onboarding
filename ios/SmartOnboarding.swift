@@ -68,7 +68,7 @@ private final class TutorialView: UIView {
   tint(style["overlayColor"], .black).withAlphaComponent(number(style, "overlayOpacity", 0.75, 0, 1)).setFill(); dim.fill()
   tint(style["borderColor"], .systemCyan).setStroke()
   cutout.lineWidth = number(style, "borderWidth", 2, 0, 12); cutout.stroke()
-  if let raw = style["glowColor"] {
+  if style["glowEnabled"] as? Bool ?? true, let raw = style["glowColor"] {
    for ring in 1...3 {
     let distance = number(style, "glowRadius", 20, 0, 70) * CGFloat(ring)/3
     tint(raw, .systemCyan).withAlphaComponent(0.22 / CGFloat(ring)).setStroke()

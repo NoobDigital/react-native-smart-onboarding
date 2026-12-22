@@ -4,6 +4,37 @@ All notable changes to this project will be documented in this file.
 
 This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.5.1] - 2026-12-22
+
+### Fixed
+
+- Fixed Android selector visibility detection in split-screen, freeform,
+  and foldable window configurations by using consistent view-local and
+  root-relative coordinates with a 1 px tolerance.
+
+- Fixed Android native error propagation to preserve `TARGET_NOT_FOUND`,
+  `TARGET_NOT_VISIBLE`, and `CANCELLED` error codes instead of reporting
+  them as `SHOW_FAILED`. This ensures compatibility with the existing
+  `waitMs` selector retry mechanism.
+
+- Fixed Android default title and description colors in the `card`
+  presentation. Defaults now match iOS: white text for `immersive`
+  and dark text for `card`. Explicit `titleColor` and
+  `descriptionColor` values remain unchanged.
+
+- Fixed `style.glowEnabled` handling on iOS and Android.
+  Glow remains enabled by default when `glowColor` is provided.
+  Set `glowEnabled: false` to disable it.
+
+### Notes
+
+- No public API, dependency, or tutorial configuration changes are required.
+- Existing RTL support, automatic scrolling, selector targeting,
+  CTA callbacks, and persistence APIs remain unchanged.
+- Step `image` rendering remains iOS-only.
+- Persisted tutorial display counts are not scoped per user.
+- Rebuild the native application after upgrading.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added
@@ -108,6 +139,7 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - `onCTAPress` events for skip, back, next, and finish, and `onComplete` for completed/skipped tours.
 - SampleApp demonstrations for Home/Profile navigation, targeting, and tutorial restart.
 
+[0.5.1]: https://github.com/NoobDigital/react-native-smart-onboarding/releases/tag/v0.5.1
 [0.5.0]: https://github.com/NoobDigital/react-native-smart-onboarding/releases/tag/v0.5.0
 [0.4.0]: https://github.com/NoobDigital/react-native-smart-onboarding/releases/tag/v0.4.0
 [0.3.1]: https://github.com/NoobDigital/react-native-smart-onboarding/releases/tag/v0.3.1
